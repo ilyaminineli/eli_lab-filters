@@ -26,9 +26,11 @@ function drawMaterialThumbnail(field,canvas){
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const sx=Math.min(field.width-1,Math.floor((x+.5)*field.width/w)),sy=Math.min(field.height-1,Math.floor((y+.5)*field.height/h));
   const i=(sy*field.width+sx)*ch,j=(y*w+x)*4,a=field.alphaChannel===null?1:Math.max(0,Math.min(1,d[i+field.alphaChannel]));
+  const cmyk=field.representation==="ink-coverage"&&ch>=5&&field.channelNames[3]==="black",black=cmyk?Math.max(0,Math.min(1,d[i+3])):0;
   for(let k=0;k<3;k++){
    let value=ch<=2?d[i]:d[i+k];
-   if(field.representation==="negative-density")value=Math.pow(10,-Math.max(0,value));
+   if(cmyk)value=(1-Math.max(0,Math.min(1,value)))*(1-black);
+   else if(field.representation==="negative-density")value=Math.pow(10,-Math.max(0,value));
    else if(field.representation==="ink-coverage")value=1-Math.max(0,Math.min(1,value));
    out[j+k]=Math.round(Math.max(0,Math.min(1,F.linearToSrgb(value)))*255);
   }
@@ -56,8 +58,9 @@ function renderMicroscope(){
   const rep=document.createElement("span");rep.className="microscope-representation";rep.textContent=entry.representation;
   const statsText=document.createElement("small");
   const lum=stats.luminance,alpha=stats.alpha;
-  const range=stats.channelStats.slice(0,3).map(x=>x.min===null?"—":x.min.toFixed(3)+"…"+x.max.toFixed(3)).join(" / ");
-  statsText.textContent="LUMA "+(lum?.mean===null||lum?.mean===undefined?"—":lum.mean.toFixed(3))+" · RGB "+range+" · ALPHA "+(alpha?.mean===null||alpha?.mean===undefined?"—":alpha.mean.toFixed(3))+" · NON-FINITE "+stats.nonFiniteValues;
+  const channelSummary=field.channelNames.map((name,index)=>({name,index})).filter(item=>item.index!==field.alphaChannel).map(({name,index})=>{const item=stats.channelStats[index];return name.toUpperCase()+" "+(item.min===null?"—":item.min.toFixed(3)+"…"+item.max.toFixed(3));}).join(" / ");
+  const luminanceText=lum?.mean===null||lum?.mean===undefined?"":"LUMA "+lum.mean.toFixed(3)+" · ";
+  statsText.textContent=luminanceText+channelSummary+" · ALPHA "+(alpha?.mean===null||alpha?.mean===undefined?"—":alpha.mean.toFixed(3))+" · NON-FINITE "+stats.nonFiniteValues;
   const transition=document.createElement("small");transition.className="microscope-transition";transition.textContent=entry.input+"  →  "+entry.output;
   info.append(title,rep,statsText,transition);
   const stateLabel=document.createElement("span");stateLabel.className="microscope-validity";stateLabel.textContent=entry.valid?"VALID":"INVALID";
