@@ -245,3 +245,45 @@ The ADD PROCESS dialog now groups entries by execution domain, then by catalogue
 ### Scope
 
 No operator implementation, preset recipe, profile, saved-look format or execution order was changed. C2 remains responsible for consolidating the optical concepts and adding deterministic migration coverage. HENKEI remains outside the foundation implementation scope.
+
+
+## 12. C2–C7 implementation record
+
+The remaining catalogue milestones have been implemented as a foundation pass. Broad debugging, reference-chart acceptance expansion and fidelity tuning are intentionally deferred to a consolidated acceptance stage after the implementation set.
+
+### C2 — Optical concept consolidation
+- The picker no longer presents the legacy `halation` and `diffusion` entries as separate choices.
+- Legacy nodes are deterministically normalized to `optical-halation` and `crisp-diffusion` at saved-look load, ELI_LOOK import and render/replay boundaries.
+- Legacy IDs and their original parameter schemas remain registered for compatibility.
+
+### C3 — Spot-colour master abstraction
+- Added `spot-colour-separation`, with named masters, editable ink colours, independent strengths, stable master IDs and alpha preservation.
+- Added a spot-master editor to the process inspector; up to eight masters can be authored.
+- Master data is stored in the typed field metadata and carried into the transfer stage.
+
+### C4 — Distinct print workflows
+- Added `risograph-spot-transfer`, `offset-transfer` and `stencil-transfer` as separate process contracts.
+- The workflows share low-level screening and deposition primitives but select different registration behaviour, screen mode and trapping defaults.
+- Built-in risograph and stencil recipes now use named spot masters. Offset retains CMYK separation and uses the dedicated offset transfer.
+- The former generic `risograph-transfer` remains available as the legacy multi-plate CMYK path.
+
+### C5 — Integral instant-film process
+- Added `integral-instant-exposure` and `integral-instant-reveal`.
+- Exposure creates an explicit seven-channel intermediate layer stack: cyan, magenta and yellow dye images, developer, opacifier, white receiver and alpha.
+- Reveal converts that layer stack to paper reflectance. The instant preset no longer routes through generic silver-gelatin printing.
+
+### C6 — Capture and digital-transfer fidelity
+- Added `electrophotographic-transfer` with explicit photoconductive exposure, charge retention, latent-image gain, developer activity, toner deposition and fuser spread.
+- The Xerox preset now starts with electrophotographic transfer rather than the generic direct digital-to-paper approximation.
+- Added `scanner-optics` for optical MTF filtering, sampling resolution, shading and read noise; material print recipes place it before scanner sensor capture.
+- The original `digital-to-paper` operator remains available but is now explicitly named and described as a direct-transfer approximation.
+
+### C7 — Surface and film fidelity
+- Film grain now includes a shared correlated component across colour channels, rather than three fully independent noise fields.
+- Paper profiles now expose surface-relief and fibre-direction coefficients alongside existing fibre, tooth and gloss descriptors.
+- Paper surface transfer uses those profile dimensions to modulate directional fibre texture, micro-relief and a restrained gloss response. This remains a first-order still-image approximation, not a measured BRDF or geometric fibre simulation.
+
+### Scope and deferred work
+- No HENKEI files or runtime integration were changed.
+- Legacy effect IDs and the generic CMYK transfer remain available for old recipes and imports.
+- C1–C7 implementation is complete as a catalogue foundation pass; broad numerical acceptance and manual browser review are deliberately grouped into the next consolidated debugging phase.
