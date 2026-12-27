@@ -52,3 +52,17 @@
 .history-footnote{font-size:8px;line-height:1.5;color:var(--muted);margin:10px 0 0}
 @media(max-width:700px){.history-rows{grid-template-columns:1fr}.history-toolbar button,.history-import{font-size:7px;padding:6px}}
 
+
+/* C1 / catalogue domain separation */
+.effect-choice-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px;padding:10px 0;border-bottom:1px solid var(--line)}
+.effect-choice-heading{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;padding:4px 2px 7px}
+.effect-choice-heading b{font-size:10px;letter-spacing:.12em;color:var(--accent)}
+.effect-choice-heading small{font-size:8px;color:var(--muted);line-height:1.5}
+.effect-choice-category{grid-column:1/-1;padding:5px 3px 0;font-size:8px;letter-spacing:.1em;color:var(--muted);border-top:1px solid var(--line)}
+.effect-choice-group button{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;padding:10px;border:1px solid var(--line);background:#17171c;color:var(--text);min-width:0}
+.effect-choice-group button:hover{border-color:var(--accent);background:#202027}
+.effect-choice-group button b{font-size:9px;line-height:1.4}
+.effect-choice-group button small{font-size:7px;color:var(--muted);overflow-wrap:anywhere}
+.effect-choice-material .effect-choice-heading b{color:#b6c49b}
+.effect-choice-imageEffect .effect-choice-heading b{color:#c6a5a0}
+.effect-choice-utility .effect-choice-heading b{color:#a5b7c6}
