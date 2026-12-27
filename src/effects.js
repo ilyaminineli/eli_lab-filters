@@ -118,12 +118,12 @@ function gate(ctx,source,c,p,seed,scratch){
 function tape(ctx,source,c,p,seed){
  const w=c.width,h=c.height,total=w*h,src=getPixels(ctx,source).data,outImage=ctx.createImageData(w,h),out=outImage.data,rng=seeded(seed+808);
  const standard=VIDEO_STANDARDS[Math.round(p.standard)||0]||VIDEO_STANDARDS[0];
- const yy=new Float32Array(total),uu=new Float32Array(total),vv=new Float32Array(total);
+ const yy=new Uint8ClampedArray(total),uu=new Uint8ClampedArray(total),vv=new Uint8ClampedArray(total);
  for(let i=0,j=0;i<src.length;i+=4,j++){
   const r=src[i],g=src[i+1],b=src[i+2];
   yy[j]=.299*r+.587*g+.114*b;
-  uu[j]=-.168736*r-.331264*g+.5*b;
-  vv[j]=.5*r-.418688*g-.081312*b;
+  uu[j]=128-.168736*r-.331264*g+.5*b;
+  vv[j]=128+.5*r-.418688*g-.081312*b;
  }
  const chromaRadius=Math.min(6,Math.round(standard.chromaRadius+p.chromaSoftness*4));
  const lumaRadius=Math.min(3,Math.round(standard.lumaRadius+p.lumaSoftness*2));
@@ -145,10 +145,10 @@ function tape(ctx,source,c,p,seed){
    const cx=Math.max(0,Math.min(w-1,sx-delay));
    let U=0,V=0,count=0;
    for(let k=-chromaRadius;k<=chromaRadius;k++){
-    const ix=row+Math.max(0,Math.min(w-1,cx+k));U+=uu[ix];V+=vv[ix];count++;
+    const ix=row+Math.max(0,Math.min(w-1,cx+k));U+=uu[ix]-128;V+=vv[ix]-128;count++;
    }
    U/=count;V/=count;
-   if(p.chromaBleed>0){const left=row+Math.max(0,cx-2),right=row+Math.min(w-1,cx+2);U=U*(1-p.chromaBleed*.45)+(uu[left]+uu[right])*.5*p.chromaBleed*.45;V=V*(1-p.chromaBleed*.45)+(vv[left]+vv[right])*.5*p.chromaBleed*.45;}
+   if(p.chromaBleed>0){const left=row+Math.max(0,cx-2),right=row+Math.min(w-1,cx+2);U=U*(1-p.chromaBleed*.45)+((uu[left]-128)+(uu[right]-128))*.5*p.chromaBleed*.45;V=V*(1-p.chromaBleed*.45)+((vv[left]-128)+(vv[right]-128))*.5*p.chromaBleed*.45;}
    const phaseU=U*cs-V*sn,phaseV=U*sn+V*cs;
    const noiseY=(rng()-.5)*p.lumaNoise*44,noiseC=(rng()-.5)*p.chromaNoise*48;
    const isDrop=dropRows[y]&&x>=dropStart[y]&&x<dropStart[y]+dropLength[y];
