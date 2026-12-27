@@ -46,7 +46,7 @@ test("physical target reports a slanted-edge transition width",()=>{
  const chart={version:1,patches},width=800,height=600;
  const scan=image(width,height,(x,y)=>{
   const u=.035+(x/(width-1))*.93,v=.045+(y/(height-1))*.91;
-  const edge=patches.find(p=>p.id==="slanted-edge"),line=edge.x+edge.width*(.52-.04*((v-edge.y)/edge.height));
+  const edge=patches.find(p=>p.id==="slanted-edge"),line=edge.rect.x+edge.rect.width*(.52-.04*((v-edge.rect.y)/edge.rect.height));
   const patch=patches.find(p=>u>=p.rect.x&&u<=p.rect.x+p.rect.width&&v>=p.rect.y&&v<=p.rect.y+p.rect.height);
   if(patch?.id==="slanted-edge")return u<line?[0,0,0]:[255,255,255];
   if(patch?.id==="fine-lines"){const stripe=Math.floor((u-patch.rect.x)*1600/4);return stripe%2?[255,255,255]:[0,0,0];}
