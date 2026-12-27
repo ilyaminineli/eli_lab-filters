@@ -17,8 +17,8 @@ The current implementation is a practical first-order model, not a calibrated sc
 `src/material-fields.js` owns the representation contract.
 
 Every field declares:
-- width and height (positive safe integers; 24-megapixel allocation ceiling);
-- one to four channels with explicit channel names;
+- width and height (positive safe integers; 24-megapixel ceiling and 256 MB per-field budget);
+- one to five channels with explicit channel names;
 - representation and physical-ish units;
 - numeric range and optional alpha channel;
 - Float32 storage and immutable-by-convention process outputs.
@@ -30,7 +30,7 @@ Current representations:
 | `linear-radiance` | Scene-linear light before display encoding | RGBA |
 | `negative-density` | Developed film optical density | RGB density + alpha |
 | `paper-reflectance` | Light reflected by paper/print | RGB reflectance + alpha |
-| `ink-coverage` | Separated print plate coverage | Cyan, magenta, yellow, alpha |
+| `ink-coverage` | Separated print plate coverage | Cyan, magenta, yellow, black and alpha (CMYK+A) |
 
 The field set retains named intermediate outputs. Process descriptors and profile references are persistent data; typed-array planes and Canvas objects are runtime resources and are never serialized into a look or project document.
 
@@ -50,8 +50,8 @@ Current process sequence:
 | `silver-gelatin-print` | negative-density | paper-reflectance | Negative transmission, paper exposure response, density curve and paper white point |
 | `digital-to-paper` | linear-radiance | paper-reflectance | Direct ink/toner coverage transfer to a specified substrate |
 | `paper-surface` | paper-reflectance | paper-reflectance | Low/mid-frequency fibre variation, tooth and directional surface texture |
-| `ink-separation` | linear-radiance | ink-coverage | CMY coverage separation retained as a distinct intermediate plane |
-| `risograph-transfer` | ink-coverage | paper-reflectance | Independent plate registration, AM angled halftone or FM stochastic dots, dot gain and spectral ink absorption |
+| `ink-separation` | linear-radiance | ink-coverage | CMYK separation with independent C/M/Y/K planes and preserved alpha |
+| `risograph-transfer` | ink-coverage | paper-reflectance | Four independently registered CMYK plates, AM angled halftone or FM stochastic dots, dot gain and spectral ink absorption |
 | `xerox-generation` | paper-reflectance | paper-reflectance | Scanner-density threshold, toner coverage, edge spread, background lift, generation-specific noise and repeated copy degradation |
 | `scanner-capture` | paper-reflectance | linear-radiance | Per-channel gain, exposure and sensor noise on a flatbed-capture path |
 
@@ -91,6 +91,8 @@ Still-image and print looks now use the physical process nodes:
 - OPTICAL HALATION / NEGATIVE SCAN;
 - XEROX / THIRD-GENERATION COPY;
 - RISOGRAPH / THREE-PLATE;
+- OFFSET / FOUR-COLOUR PROCESS;
+- STENCIL / SPOT-INK DUPLICATOR;
 - SILVER GELATIN / MATTE COTTON.
 
 The camcorder and CRT looks remain on the earlier video/display operators. Their temporal realism is a separate task; they are not claimed to simulate a fully calibrated tape transport or phosphor persistence model.
@@ -104,7 +106,7 @@ Preset thumbnails are rendered from the current source through the actual preset
 - Field validation checks channel layout, alpha index, dimensions and typed-array length.
 - Every completed node is inspected for finite values before later stages can consume it.
 - All implemented material outputs preserve source alpha.
-- Tests cover representation transitions, invalid node order, film density monotonicity, print inversion, copier-generation accumulation, scanner channel gains, alpha preservation, deterministic output and finite-value failure reporting.
+- Tests cover representation transitions, invalid node order, film density monotonicity, CMYK plate separation and K generation, print inversion, registered halftone transfer, copier-generation accumulation, scanner channel gains, alpha preservation, deterministic output and finite-value failure reporting.
 
 Canvas 2D and typed arrays remain the current baseline. The blur kernels, grain and print response are deliberately modest first-order models. Full spectral radiometry, measured film characteristic curves, paper gloss/specular response, subpixel plate rasterisation, real halftone screening at calibrated DPI, toner electrostatics, fibre geometry and scanner MTF are not yet implemented. The renderer must not claim those capabilities until they have dedicated models and tests.
 
