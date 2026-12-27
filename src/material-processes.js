@@ -233,7 +233,7 @@ function processScannerCapture(input,p,seed){
  if(input.representation!=="paper-reflectance")throw new TypeError("Scanner capture requires paper-reflectance");
  const output=createOutputLike(input,"scanner-capture / "+input.name,"linear-radiance","relative-light",{min:0,max:1});
  const rng=seeded(seed),source=input.data,d=output.data;
- const gains=p.channelGain||[1.02,1,.96],exposure=Math.pow(2,Number(p.exposureStops??0));
+ const gains=p.channelGain||[Number(p.redGain??1.02),Number(p.greenGain??1),Number(p.blueGain??.96)],exposure=Math.pow(2,Math.max(-6,Math.min(6,Number(p.exposureStops??0))));
  for(let i=0;i<source.length;i+=4){
   for(let c=0;c<3;c++){
    const grain=(rng()-.5)*clamp(p.sensorNoise??.008);
