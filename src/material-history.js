@@ -80,7 +80,7 @@ function appendArtifact(history,artifact){
   parentId,branchId:branch.id,sourceFingerprint:history.source.fingerprint,
   width:history.source.width,height:history.source.height,createdAt:artifact.createdAt??null,
   recipe,recipeHash:hashString(JSON.stringify(recipe)),
-  outputRepresentation:String(artifact.outputRepresentation||"display-rgb"),
+  outputRepresentation:String(artifact.outputRepresentation||"display-rgb"),engineSeed:Number(artifact.engineSeed??1),
   diagnostics:clone(artifact.diagnostics||[]),
   note:String(artifact.note||"").slice(0,500)
  };
