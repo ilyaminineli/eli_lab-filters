@@ -9,7 +9,9 @@ const PROCESS_DEFS={
  "integral-instant-exposure":{version:1,domain:"raster-field",input:"linear-radiance",output:"instant-layer-stack",name:"Integral instant-film layer formation"},
  "integral-instant-reveal":{version:1,domain:"raster-field",input:"instant-layer-stack",output:"paper-reflectance",name:"Integral instant-film diffusion and reveal"},
  "silver-gelatin-print":{version:1,domain:"raster-field",input:"negative-density",output:"paper-reflectance",name:"Negative-to-paper exposure"},
- "digital-to-paper":{version:1,domain:"raster-field",input:"linear-radiance",output:"paper-reflectance",name:"Digital image to ink/paper transfer"},
+ "digital-to-paper":{version:1,domain:"raster-field",input:"linear-radiance",output:"paper-reflectance",name:"Direct digital paper transfer approximation"},
+ "electrophotographic-transfer":{version:1,domain:"raster-field",input:"linear-radiance",output:"paper-reflectance",name:"Electrophotographic toner deposition and fusing"},
+ "scanner-optics":{version:1,domain:"raster-field",input:"paper-reflectance",output:"paper-reflectance",name:"Scanner optical MTF and sampling"},
  "ink-separation":{version:1,domain:"raster-field",input:"linear-radiance",output:"ink-coverage",name:"CMYK colour separation"},
  "spot-colour-separation":{version:1,domain:"raster-field",input:"linear-radiance",output:"ink-coverage",name:"Named spot-colour master generation"},
  "risograph-spot-transfer":{version:1,domain:"raster-field",input:"ink-coverage",output:"paper-reflectance",name:"Risograph spot-master transfer"},
@@ -203,6 +205,30 @@ function processPaperPrint(input,p,seed){
   d[i+3]=src[i+3];
  }
  output.metadata={operator:"negative-to-paper-transfer",profile:profile.id,seed,exposureStops:stops};
+ return output;
+}
+function processElectrophotographicTransfer(input,p,seed){
+ if(input.representation!=="linear-radiance")throw new TypeError("Electrophotographic transfer requires linear-radiance");
+ const paper=resolvePaper({paperProfile:p.paperProfile??"office-copier",__profileSnapshots:p.__profileSnapshots}),w=input.width,h=input.height,src=input.data;
+ const output=createOutputLike(input,"electrophotographic toner / "+paper.id,"paper-reflectance","relative-reflectance"),d=output.data;
+ const exposure=Number(p.exposure??1),charge=clamp(p.charge??.92),latent=Number(p.latentGain??1.18),developer=clamp(p.developer??.94),toner=clamp(p.tonerDensity??.92),fuser=clamp(p.fuserSpread??.12),rng=seeded(seed);
+ const sw=Math.max(1,Math.round(w*Math.min(1,Number(p.resolutionScale??.75)))),sh=Math.max(1,Math.round(h*Math.min(1,Number(p.resolutionScale??.75))));
+ const latentImage=new Float32Array(sw*sh),fused=new Float32Array(sw*sh);
+ for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){
+  const sx=Math.min(w-1,Math.floor((x+.5)*w/sw)),sy=Math.min(h-1,Math.floor((y+.5)*h/sh)),i=(sy*w+sx)*4;
+  const luminance=.2126*src[i]+.7152*src[i+1]+.0722*src[i+2];
+  const photoconductiveDischarge=clamp((1-luminance)*exposure*charge);
+  latentImage[y*sw+x]=clamp(photoconductiveDischarge*latent);
+ }
+ const developed=latentImage.map(value=>clamp(smoothstep(.18,.82,value)*developer));
+ const spread=dilateSingleChannel(developed,sw,sh,Math.max(.25,fuser*2.8));
+ for(let i=0;i<fused.length;i++)fused[i]=clamp(developed[i]+(spread[i]-developed[i])*fuser);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4,tx=(x+.5)*sw/w-.5,ty=(y+.5)*sh/h-.5,coverage=clamp(samplePlane(fused,sw,sh,1,tx,ty,0)*toner+(rng()-.5)*Number(p.tonerNoise??.008));
+  for(let c=0;c<3;c++)d[i+c]=clamp(paper.whitePoint[c]*(1-coverage*(1-(p.tonerColour||[.06,.055,.05])[c])));
+  d[i+3]=src[i+3];
+ }
+ output.metadata={operator:"electrophotographic-transfer",seed,paper:paper.id,stages:{photoconductiveExposure:exposure,chargeRetention:charge,latentImageGain:latent,developerActivity:developer,tonerDensity:toner,fuserSpread:fuser,resolution:[sw,sh]}};
  return output;
 }
 function processDigitalToPaper(input,p,seed){
@@ -487,6 +513,25 @@ function processXerox(input,p,seed){
  }
  return current;
 }
+function processScannerOptics(input,p,seed){
+ if(input.representation!=="paper-reflectance")throw new TypeError("Scanner optics requires paper-reflectance");
+ const output=F.cloneField(input,"scanner-optics / "+input.name),w=input.width,h=input.height,src=input.data,d=output.data;
+ const mtf=clamp(p.mtf??.72),sigma=Math.max(0,Number(p.opticalSigma??(1-mtf)*1.8)),scale=Math.max(.2,Math.min(1,Number(p.samplingScale??.85)));
+ const sw=Math.max(1,Math.round(w*scale)),sh=Math.max(1,Math.round(h*scale)),rng=seeded(seed),planes=[];
+ for(let c=0;c<3;c++){
+  const plane=new Float32Array(w*h);for(let pixel=0;pixel<w*h;pixel++)plane[pixel]=src[pixel*4+c];
+  const blurred=sigma>0?blurSingleChannel(plane,w,h,sigma):plane,small=new Float32Array(sw*sh);
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++)small[y*sw+x]=blurred[Math.min(h-1,Math.floor((y+.5)*h/sh))*w+Math.min(w-1,Math.floor((x+.5)*w/sw))];
+  planes.push(small);
+ }
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4,radial=Math.sqrt(((x-w/2)/(w||1))**2+((y-h/2)/(h||1))**2),shading=1-Number(p.shading??.08)*radial;
+  for(let c=0;c<3;c++){const sample=samplePlane(planes[c],sw,sh,1,(x+.5)*sw/w-.5,(y+.5)*sh/h-.5,0);d[i+c]=clamp(sample*shading+(rng()-.5)*Number(p.readNoise??.001));}
+  d[i+3]=src[i+3];
+ }
+ output.metadata=Object.assign({},output.metadata,{operator:"scanner-optical-mtf-sampling",seed,mtf,sigma,sampling:[sw,sh],shading:Number(p.shading??.08)});
+ return output;
+}
 function processScannerCapture(input,p,seed){
  if(input.representation!=="paper-reflectance")throw new TypeError("Scanner capture requires paper-reflectance");
  const output=createOutputLike(input,"scanner-capture / "+input.name,"linear-radiance","relative-light",{min:0,max:1});
@@ -529,6 +574,8 @@ function applyMaterialProcess(state,node){
   case"integral-instant-reveal":output=processIntegralInstantReveal(input,p,seed);break;
   case"silver-gelatin-print":output=processPaperPrint(input,p,seed);break;
   case"digital-to-paper":output=processDigitalToPaper(input,p,seed);break;
+  case"electrophotographic-transfer":output=processElectrophotographicTransfer(input,p,seed);break;
+  case"scanner-optics":output=processScannerOptics(input,p,seed);break;
   case"ink-separation":output=processInkSeparation(input,p,seed);break;
   case"spot-colour-separation":output=processSpotColourSeparation(input,p,seed);break;
   case"risograph-spot-transfer":output=processSpotInkTransfer(input,p,seed,"risograph");break;
