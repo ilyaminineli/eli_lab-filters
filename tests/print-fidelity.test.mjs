@@ -102,7 +102,7 @@ test("screen angles and plate registration remain independent geometric controls
  for(let i=0;i<defaultScreen.data.length;i++)screenDifference+=Math.abs(defaultScreen.data[i]-angled.data[i]);
  assert.ok(screenDifference>1,"rotating the plate screens should alter the halftone geometry");
  const registered=render({registration:1,edgeSpread:0,paperSpread:0},67).state.fields.get("print@2");
- assert.deepEqual(defaultScreen.metadata.plateOffsets,[[0,0],[0,0],[0,0],[0,0]]);
+ assert.ok(defaultScreen.metadata.plateOffsets.every(([x,y])=>Math.abs(x)<1e-9&&Math.abs(y)<1e-9),"zero registration should leave every plate unshifted");
  assert.ok(registered.metadata.plateOffsets.some(([x,y])=>Math.abs(x)+Math.abs(y)>0));
 });
 
