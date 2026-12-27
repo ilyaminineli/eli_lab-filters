@@ -1,17 +1,20 @@
 (function(global){
 const MAX_FIELD_PIXELS=24_000_000;
+const MAX_FIELD_BYTES=256*1024*1024;
 const clamp=(value,min=0,max=1)=>Math.max(min,Math.min(max,value));
 function validateDimensions(width,height){
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1)throw new RangeError("Material field dimensions must be positive safe integers");
  if(width*height>MAX_FIELD_PIXELS)throw new RangeError("Material field exceeds the 24-megapixel allocation limit");
 }
+function validateAllocation(width,height,channels){if(width*height*channels*4>MAX_FIELD_BYTES)throw new RangeError("Material field exceeds the 256-megabyte allocation budget");}
 function validateAlphaChannel(alphaChannel,channels){
  if(alphaChannel!==null&&(!Number.isInteger(alphaChannel)||alphaChannel<0||alphaChannel>=channels))throw new RangeError("Material field alpha channel is outside its channel layout");
 }
 function validateField(field){
  if(!field||typeof field!=="object")throw new TypeError("Material field must be an object");
  validateDimensions(field.width,field.height);
- if(!Number.isInteger(field.channels)||field.channels<1||field.channels>4)throw new RangeError("Material fields support one to four channels");
+ if(!Number.isInteger(field.channels)||field.channels<1||field.channels>5)throw new RangeError("Material fields support one to five channels");
+ validateAllocation(field.width,field.height,field.channels);
  validateAlphaChannel(field.alphaChannel,field.channels);
  if(!(field.data instanceof Float32Array)||field.data.length!==field.width*field.height*field.channels)throw new TypeError("Material field data layout is invalid");
  if(!Array.isArray(field.channelNames)||field.channelNames.length!==field.channels||field.channelNames.some(name=>typeof name!=="string"||!name))throw new TypeError("Material field channel names do not match its channel layout");
@@ -27,13 +30,14 @@ function linearToSrgb(value){
 }
 function createField(name,width,height,channels=4,metadata={}){
  validateDimensions(width,height);
- if(!Number.isInteger(channels)||channels<1||channels>4)throw new RangeError("Material fields support one to four channels");
- const defaultNames=channels===1?["luma"]:channels===2?["luma","alpha"]:channels===3?["red","green","blue"]:["red","green","blue","alpha"];
+ if(!Number.isInteger(channels)||channels<1||channels>5)throw new RangeError("Material fields support one to five channels");
+ validateAllocation(width,height,channels);
+ const defaultNames=channels===1?["luma"]:channels===2?["luma","alpha"]:channels===3?["red","green","blue"]:channels===4?["red","green","blue","alpha"]:["red","green","blue","auxiliary","alpha"];
  const channelNames=metadata.channelNames||defaultNames;
  if(!Array.isArray(channelNames)||channelNames.length!==channels||channelNames.some(value=>typeof value!=="string"||!value))throw new TypeError("Material field channel names must match its channel count");
  const range=metadata.range||{min:0,max:1};
  if(!Number.isFinite(range.min)||!Number.isFinite(range.max)||range.min>range.max)throw new RangeError("Material field range must contain finite ordered bounds");
- const alphaChannel=Object.prototype.hasOwnProperty.call(metadata,"alphaChannel")?metadata.alphaChannel:(channels===4?3:channels===2?1:null);
+ const alphaChannel=Object.prototype.hasOwnProperty.call(metadata,"alphaChannel")?metadata.alphaChannel:(channels===5?4:channels===4?3:channels===2?1:null);
  validateAlphaChannel(alphaChannel,channels);
  return {
   name:String(name),width,height,channels,data:new Float32Array(width*height*channels),
@@ -92,7 +96,7 @@ function inspectField(field){
   nonFiniteValues:stats.reduce((n,s)=>n+s.nonFinite,0),
   channelStats:stats.map(s=>({min:s.finite?s.min:null,max:s.finite?s.max:null,mean:s.finite?s.sum/s.finite:null,finite:s.finite,nonFinite:s.nonFinite})),
   alpha:alphaChannel===null?null:{min:alphaFinite?alphaMin:null,max:alphaFinite?alphaMax:null,mean:alphaFinite?alphaSum/alphaFinite:null,finite:alphaFinite,nonFinite:width*height-alphaFinite,transparentPixels:transparent},
-  luminance:channels>=3?{min:lumaCount?lumaMin:null,max:lumaCount?lumaMax:null,mean:lumaCount?lumaSum/lumaCount:null,finite:lumaCount,nonFinite:width*height-lumaCount}:null,
+  luminance:channels>=3&&["linear-radiance","paper-reflectance"].includes(field.representation)?{min:lumaCount?lumaMin:null,max:lumaCount?lumaMax:null,mean:lumaCount?lumaSum/lumaCount:null,finite:lumaCount,nonFinite:width*height-lumaCount}:null,
   valid:stats.every(s=>s.nonFinite===0)
  };
 }
@@ -131,5 +135,5 @@ function fieldToCanvas(field,canvas,mode="auto"){
  }
  ctx.putImageData(image,0,0);return canvas;
 }
-global.ELIFiltersMaterialFields={MAX_FIELD_PIXELS,MaterialFieldSet,createField,cloneField,inspectField,srgbToLinear,linearToSrgb,canvasToLinearRadiance,fieldToCanvas,validateField};
+global.ELIFiltersMaterialFields={MAX_FIELD_PIXELS,MAX_FIELD_BYTES,MaterialFieldSet,createField,cloneField,inspectField,srgbToLinear,linearToSrgb,canvasToLinearRadiance,fieldToCanvas,validateField};
 })(window);
