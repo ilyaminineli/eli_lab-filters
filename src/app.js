@@ -115,7 +115,7 @@ const HENKEI_EFFECT_TYPES={
  diffusion:"optical-diffusion",grime:"surface-grime",xerox:"xerox-transfer"
 };
 const HENKEI_EFFECT_STATUS={
- halation:"native",
+ halation:"adapter-required",
  lightLeak:"pending-port",gate:"pending-port",film:"pending-port",
  exposure:"pending-port",lens:"pending-port",sensor:"pending-port",tape:"pending-port",
  crt:"pending-port",print:"pending-port",osd:"pending-port",bloom:"pending-port",
