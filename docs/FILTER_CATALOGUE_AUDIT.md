@@ -214,3 +214,34 @@ This is the target grouping, not a new implementation registry yet.
 - `src/app.js` — process picker, profile bindings, preset and history integration.
 - `tests/material-processes.test.mjs` and `tests/print-fidelity.test.mjs` — current numerical acceptance coverage.
 - `README.md` and `docs/PHYSICAL_PROCESS_GRAPH.md` — declared capabilities and limitations.
+
+
+## 11. C1 implementation record — registry and UI domain separation
+
+C1 is implemented in `src/filter-registry.js` and the process picker in `src/app.js`.
+
+### Registry contract
+
+- The registry is derived from the existing `EFFECTS` catalogue; it does not duplicate parameter schemas or replace the compatibility map.
+- Every current effect ID remains an entry with the same `compatibilityId`.
+- Typed operators whose existing schema declares `domain: "material"` are classified as **MATERIAL PROCESS**.
+- `osd` is classified as **OVERLAY / UTILITY**.
+- All remaining Canvas/RGB entries are classified as **IMAGE EFFECT**.
+- The legacy `halation` and `diffusion` IDs point to the typed canonical concepts in registry metadata, but remain distinct executable compatibility entries. C1 does not silently rewrite saved chains.
+
+### Picker behaviour
+
+The ADD PROCESS dialog now groups entries by execution domain, then by catalogue family. Each choice displays its family and stable effect ID. This makes the distinction between inspectable typed material stages and legacy image-space operations visible before insertion.
+
+### Acceptance coverage
+
+`tests/catalogue-registry.test.mjs` checks:
+1. Registry completeness against every `EFFECTS` key.
+2. Stable compatibility IDs and complete parameter schemas.
+3. Correct material, image-effect and utility classification.
+4. Canonical optical concept mapping while preserving legacy IDs.
+5. Resolution of every stage in every built-in look.
+
+### Scope
+
+No operator implementation, preset recipe, profile, saved-look format or execution order was changed. C2 remains responsible for consolidating the optical concepts and adding deterministic migration coverage. HENKEI remains outside the foundation implementation scope.
