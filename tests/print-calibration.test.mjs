@@ -32,6 +32,6 @@ test("patch measurements recover neutral scan and export provenance",()=>{
 test("chart generator produces fifteen labelled patches and four registration fiducials",()=>{
  const canvas={width:1600,height:1200,getContext(){return {fillRect(){},fillText(){},beginPath(){},arc(){},fill(){},stroke(){},moveTo(){},lineTo(){},closePath(){},strokeRect(){}};}};
  const chart=C.createChart(canvas);
- assert.equal(chart.patches.length,12);assert.equal(chart.fiducials.length,4);
- assert.equal(chart.patches[11].id,"fine-lines");
+ assert.equal(chart.patches.length,15);assert.equal(chart.fiducials.length,4);
+ assert.equal(chart.patches[13].id,"fine-lines");assert.equal(chart.patches[14].id,"slanted-edge");
 });
