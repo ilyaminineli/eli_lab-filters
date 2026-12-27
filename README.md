@@ -19,6 +19,11 @@ Every preset has a local, deterministic preview recipe (kind, palette, seed) and
 
 HENKEI is the intended host workflow: FILTERS is a reference/preset authoring laboratory, not a second editor to embed. HENKEI's MATERIAL workspace should consume ELI_LOOK as native project effect descriptors through its existing render registry and shared ELIHK state. Current HENKEI analogue effect primitives can represent halation, light leak, gate weave, grain, haze, dust/scratches, scanlines and exposure line; lens, full film-stock response, tape, CCD, CRT, optical diffusion, surface grime and xerox algorithms require native registry implementations before their full looks can be imported without loss. Keep layer-local MATERIAL effects separate from future scene-level final-output finishing.
 
+## Numerical correction / current limitations
+The surface-grime noise field previously sampled image coordinates against the low-resolution grid dimensions. That produced out-of-range array reads, NaN pixel values and black output in looks using grime. The sampler now normalizes by full image dimensions and clamps its field coordinates. A 512×384 effect-level smoke test after the correction returned zero invalid values and zero black RGB channels. The black samples supplied during development were therefore a real defect, not a desired aesthetic.
+
+The local look-card previews are still schematic art-direction thumbnails, not render-equivalent previews of the actual source and process chain. The next architecture should replace them with previews rendered through the actual recipe engine. HENKEI's process-graph proposal is documented in its repository at docs/MATERIAL_PROCESS_GRAPH.md. ELI_LOOK now exports HENKEI-style kebab-case type IDs, retains sourceType for FILTERS round-tripping, and labels compatibility status; pending-port stages must not be treated as implemented HENKEI renderers.
+
 ## M2.5 optical and surface emulation
 Four dedicated stages make the reference-driven optical finish independently adjustable:
 - **Highlight Halation:** extracts high-luminance regions, applies a soft highlight knee and composites three warm, multi-radius scattering layers. Film-stock halation can also invoke the same model at a restrained level.
