@@ -6,6 +6,10 @@ A local-first, browser-native analog, photographic and print-process laboratory.
 
 All foundation work currently lives in this repository: material fields, physical process operators, film/paper/ink profiles, graph validation, microscope, presets, previews and tests. HENKEI integration is explicitly deferred until this foundation is coherent and validated. The current `ELI_LOOK` JSON export is a future interchange contract only; this repository does not modify or depend on HENKEI at runtime.
 
+## Catalogue audit
+
+The current filter/operator inventory, duplication findings, preset mismatches and proposed canonical taxonomy are documented in [FILTER_CATALOGUE_AUDIT.md](docs/FILTER_CATALOGUE_AUDIT.md). C0 is an audit only; no processing implementation was changed.
+
 ## Processing architecture
 
 1. **Source / scene** — local images plus the editable *Paths Crossing — Station Study* sample scene. Source assets remain unchanged.
