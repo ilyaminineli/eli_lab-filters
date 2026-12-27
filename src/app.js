@@ -484,7 +484,8 @@ $("#importLook").onchange=e=>{
    const imported=data.effects.map(effect=>{
     const sourceType=effect.sourceType||effect.type;
     if(!EFFECTS[sourceType])throw new Error("Unsupported FILTERS effect type: "+sourceType);
-    return {id:uid(),type:sourceType,enabled:effect.enabled!==false,params:Object.assign({},EFFECTS[sourceType].defaults,clone(effect.parameters||{}))};
+    const migrated=FilterRegistry.migrateNode({type:sourceType,params:clone(effect.parameters||{})});
+    return {id:uid(),type:migrated.type,enabled:effect.enabled!==false,params:Object.assign({},EFFECTS[migrated.type].defaults,migrated.params||{})};
    });
    chain=imported;selected=chain[0]?.id||null;renderStack();renderInspector();render();status("LOOK IMPORTED / "+data.name);
   }catch(error){status("LOOK IMPORT FAILED / "+error.message);}
