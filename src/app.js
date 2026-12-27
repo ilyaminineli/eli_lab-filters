@@ -321,6 +321,25 @@ function renderInspector(){
   return '<label class="control"><span><b>'+label+'</b><output>'+Number(value).toFixed(2)+'</output></span><input type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'" data-param="'+key+'"></label>';
  }).join("");
  $("#inspectorContent").innerHTML='<div class="inspector-top"><b>'+spec.name+'</b><button id="resetEffect" class="micro-button">RESET PARAMETERS</button></div>'+controls;
+ if(n.type==="spot-colour-separation"){
+  const host=document.createElement("section");host.className="spot-master-editor";
+  const heading=document.createElement("div");heading.className="spot-master-heading";heading.textContent="SPOT-COLOUR MASTERS";host.append(heading);
+  const spots=Array.isArray(n.params.spots)?n.params.spots:[];
+  const toHex=rgb=>"#"+(rgb||[0,0,0]).slice(0,3).map(v=>Math.round(Math.max(0,Math.min(1,Number(v)||0))*255).toString(16).padStart(2,"0")).join("");
+  spots.forEach((spot,index)=>{
+   const row=document.createElement("div");row.className="spot-master-row";
+   const name=document.createElement("input");name.type="text";name.value=spot.name||spot.id||"Spot "+(index+1);name.setAttribute("aria-label","Master name");
+   const colour=document.createElement("input");colour.type="color";colour.value=toHex(spot.ink);colour.setAttribute("aria-label","Ink colour");
+   const remove=document.createElement("button");remove.type="button";remove.className="micro-button";remove.textContent="REMOVE";
+   name.addEventListener("change",()=>{spot.name=name.value;spot.id=String(spot.id||("spot-"+(index+1)));render();});
+   colour.addEventListener("input",()=>{spot.ink=[1,3,5].map(offset=>parseInt(colour.value.slice(offset,offset+2),16)/255);render();});
+   remove.addEventListener("click",()=>{if(n.params.spots.length<=1){status("AT LEAST ONE MASTER IS REQUIRED");return;}n.params.spots.splice(index,1);renderInspector();render();});
+   row.append(name,colour,remove);host.append(row);
+  });
+  const add=document.createElement("button");add.type="button";add.className="micro-button";add.textContent="＋ ADD SPOT MASTER";
+  add.disabled=spots.length>=8;add.addEventListener("click",()=>{n.params.spots.push({id:"spot-"+(spots.length+1),name:"Spot "+(spots.length+1),ink:[.1,.1,.1]});renderInspector();render();});
+  host.append(add);$("#inspectorContent").append(host);
+ }
  $("#resetEffect").onclick=()=>{n.params=clone(spec.defaults);renderInspector();render();};
  $("#inspectorContent").querySelectorAll("[data-param]").forEach(control=>{
   const update=()=>{n.params[control.dataset.param]=Number(control.value);const output=control.parentElement.querySelector("output");if(output)output.value=Number(control.value).toFixed(2);render();};
