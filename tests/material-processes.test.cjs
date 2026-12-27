@@ -72,7 +72,7 @@ function renderLook(runtime, source, look, seed = 314) {
 test("all photographic and print recipes validate and render finite, non-crushed output", () => {
   const runtime = loadRuntime(), source = makeFixture(), original = source.data.slice();
   const looks = runtime.ELIFiltersCatalog.LOOKS.filter(look => look.chain.some(([type]) => runtime.ELIFiltersCatalog.EFFECTS[type].domain === "material"));
-  assert.equal(looks.length, 7);
+  assert.ok(looks.length >= 9);
   for (const look of looks) {
     const validation = runtime.ELIFiltersMaterialProcesses.validateMaterialGraph(materialNodes(look));
     assert.equal(validation.valid, true, look.name + ": " + JSON.stringify(validation.errors));
