@@ -96,7 +96,135 @@ function film(ctx,source,c,scratch,p,seed){
   d[i]=out[0]*255;d[i+1]=out[1]*255;d[i+2]=out[2]*255;
  }
  ctx.putImageData(im,0,0);
- glow(ctx,c,c,scratch,.68,p.halation*.52*stock.halation,.62,18);
+ halation(ctx,c,{threshold:.66,strength:p.halation*.52*stock.halation,radius:13,warmth:.78},seed);
+}
+const effectCanvasPool=new Map();
+function pooledCanvas(key,width,height){
+ let canvas=effectCanvasPool.get(key);
+ if(!canvas){canvas=document.createElement("canvas");effectCanvasPool.set(key,canvas);}
+ if(canvas.width!==width)canvas.width=width;
+ if(canvas.height!==height)canvas.height=height;
+ return canvas;
+}
+function halation(ctx,c,p,seed=1){
+ const strength=clamp(p.strength??0);
+ if(strength<=0)return;
+ const w=c.width,h=c.height,scale=Math.min(1,768/Math.max(w,h));
+ const mw=Math.max(1,Math.round(w*scale)),mh=Math.max(1,Math.round(h*scale));
+ const mask=pooledCanvas("halation-mask",mw,mh),mctx=mask.getContext("2d",{willReadFrequently:true});
+ mctx.clearRect(0,0,mw,mh);mctx.drawImage(c,0,0,mw,mh);
+ const image=mctx.getImageData(0,0,mw,mh),d=image.data,threshold=clamp(p.threshold??.58,.05,.99),warmth=clamp(p.warmth??.72);
+ for(let i=0;i<d.length;i+=4){
+  const l=(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/255;
+  const knee=clamp((l-threshold)/Math.max(.01,1-threshold));
+  const soft=knee*knee*(3-2*knee);
+  d[i]=255;d[i+1]=Math.round(104+warmth*94);d[i+2]=Math.round(32+(1-warmth)*104);
+  d[i+3]=Math.round(Math.pow(soft,1.28)*255);
+ }
+ mctx.putImageData(image,0,0);
+ const radius=Math.max(.5,Number(p.radius)||12);
+ const passes=[
+  {blur:Math.max(.55,radius*.16),alpha:.34},
+  {blur:Math.max(1,radius*.62),alpha:.5},
+  {blur:Math.max(2,radius*1.85),alpha:.28}
+ ];
+ ctx.save();ctx.globalCompositeOperation="screen";
+ for(const pass of passes){
+  ctx.globalAlpha=strength*pass.alpha;
+  ctx.filter="blur("+pass.blur+"px)";
+  ctx.drawImage(mask,0,0,w,h);
+ }
+ ctx.restore();ctx.filter="none";
+}
+function diffusion(ctx,source,c,p){
+ const w=c.width,h=c.height,radius=Math.max(.25,Number(p.radius)||1.5);
+ const blurCanvas=pooledCanvas("diffusion-blur",w,h),bctx=blurCanvas.getContext("2d",{willReadFrequently:true});
+ bctx.clearRect(0,0,w,h);bctx.save();bctx.filter="blur("+radius+"px)";bctx.drawImage(source,0,0);bctx.restore();
+ const softness=clamp(p.softness??.1),clarity=clamp(p.clarity??.08);
+ if(softness===0&&clarity===0)return;
+ const original=source.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h);
+ const blurred=bctx.getImageData(0,0,w,h),out=ctx.createImageData(w,h),a=original.data,b=blurred.data,d=out.data;
+ for(let i=0;i<d.length;i+=4){
+  const protect=1-clamp(p.highlightProtect??.25)*Math.max(0,(.2126*a[i]+.7152*a[i+1]+.0722*a[i+2])/255-.72)*2;
+  for(let k=0;k<3;k++){
+   const soft=softness*protect,detail=clarity;
+   d[i+k]=clamp((a[i+k]+(b[i+k]-a[i+k])*soft+(a[i+k]-b[i+k])*detail)/255)*255;
+  }
+  d[i+3]=a[i+3];
+ }
+ ctx.putImageData(out,0,0);
+}
+function noiseField(grid,width,height,x,y){
+ const gx=x/width*(grid.width-1),gy=y/height*(grid.height-1),x0=Math.floor(gx),y0=Math.floor(gy),x1=Math.min(grid.width-1,x0+1),y1=Math.min(grid.height-1,y0+1),fx=gx-x0,fy=gy-y0;
+ const a=grid.data[y0*grid.width+x0]*(1-fx)+grid.data[y0*grid.width+x1]*fx;
+ const b=grid.data[y1*grid.width+x0]*(1-fx)+grid.data[y1*grid.width+x1]*fx;
+ return a*(1-fy)+b*fy;
+}
+function grime(ctx,c,p,seed){
+ const w=c.width,h=c.height,area=w*h,rng=seeded((Number(p.seed)||1)+seed+1901);
+ const image=getPixels(ctx,c),d=image.data;
+ const gw=Math.max(12,Math.min(72,Math.round(w/24))),gh=Math.max(10,Math.min(54,Math.round(h/24)));
+ const grid={width:gw,height:gh,data:new Float32Array(gw*gh)};
+ for(let i=0;i<grid.data.length;i++)grid.data[i]=rng()*2-1;
+ const fine=clamp(p.fineNoise??.18)*24*clamp(p.strength??.5);
+ const mottle=clamp(p.mottle??.35)*17*clamp(p.strength??.5);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4,n=(rng()-.5)*fine+noiseField(grid,gw,gh,x,y)*mottle;
+  for(let k=0;k<3;k++)d[i+k]=clamp(d[i+k]/255+n/255)*255;
+ }
+ ctx.putImageData(image,0,0);
+ const strength=clamp(p.strength??.5);
+ if(strength<=0)return;
+ ctx.save();
+ const smudges=Math.floor(clamp(p.smudges??.2)*26*strength);
+ for(let i=0;i<smudges;i++){
+  const x=rng()*w,y=rng()*h,r=12+rng()*Math.max(18,Math.min(w,h)*.15);
+  const g=ctx.createRadialGradient(x,y,0,x,y,r);
+  const alpha=(.025+rng()*.075)*strength;
+  g.addColorStop(0,"rgba(12,11,10,"+alpha+")");g.addColorStop(.5,"rgba(20,18,16,"+(alpha*.35)+")");g.addColorStop(1,"rgba(20,18,16,0)");
+  ctx.globalCompositeOperation="multiply";ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalCompositeOperation="source-over";
+ const dust=Math.floor(clamp(p.dust??.25)*Math.min(2200,Math.max(100,area/760))*strength);
+ for(let i=0;i<dust;i++){
+  const x=rng()*w,y=rng()*h,size=.35+rng()*2.2*(.4+strength),white=rng()>.62;
+  ctx.globalAlpha=(.12+rng()*.38)*strength;
+  ctx.fillStyle=white?"#f5eee0":"#080808";ctx.beginPath();ctx.ellipse(x,y,size,size*(.45+rng()),rng()*Math.PI,0,Math.PI*2);ctx.fill();
+ }
+ const fibers=Math.floor(clamp(p.fibers??.12)*Math.min(320,area/5000)*strength);
+ ctx.lineWidth=.45+rng()*.8;ctx.strokeStyle="#e8e1d3";
+ for(let i=0;i<fibers;i++){const x=rng()*w,y=rng()*h,len=2+rng()*Math.min(34,w*.025);ctx.globalAlpha=(.08+rng()*.2)*strength;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+(rng()-.5)*len,y+len*.35,x+(rng()-.5)*len,y+len);ctx.stroke();}
+ const scratches=Math.floor(clamp(p.scratches??.1)*36*strength);
+ for(let i=0;i<scratches;i++){
+  const x=rng()*w,y=rng()*h,len=h*(.025+rng()*.42),dx=(rng()-.5)*w*.012;
+  ctx.globalAlpha=(.12+rng()*.28)*strength;ctx.strokeStyle=rng()>.5?"#eee5d2":"#080808";ctx.lineWidth=.4+rng()*1.25;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y+len);ctx.stroke();
+ }
+ ctx.globalAlpha=1;
+ const edge=clamp(p.edgeWear??.15);
+ if(edge>0){
+  const g=ctx.createRadialGradient(w*.5,h*.5,Math.min(w,h)*.28,w*.5,h*.5,Math.max(w,h)*.76);
+  g.addColorStop(.52,"rgba(0,0,0,0)");g.addColorStop(.83,"rgba(13,12,11,"+(edge*.055)+")");g.addColorStop(1,"rgba(13,12,11,"+(edge*.27)+")");
+  ctx.globalCompositeOperation="multiply";ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+ }
+ ctx.restore();
+}
+function xerox(ctx,c,p,seed){
+ const w=c.width,h=c.height,source=getPixels(ctx,c),d=source.data,out=ctx.createImageData(w,h),o=out.data,rng=seeded(seed+311);
+ const threshold=clamp(p.threshold??.53),contrast=Math.max(.1,p.contrast??1.6),posterize=clamp(p.posterize??.7),edgeInk=clamp(p.edgeInk??.5),halftone=clamp(p.halftone??.12),paperTint=clamp(p.paperTint??.5),inkDensity=clamp(p.inkDensity??.9);
+ const paper=[244-9*paperTint,243-13*paperTint,237-18*paperTint],ink=[12+20*(1-inkDensity),13+18*(1-inkDensity),14+15*(1-inkDensity)];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4,lum=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];
+  const right=(y*w+Math.min(w-1,x+1))*4,down=(Math.min(h-1,y+1)*w+x)*4;
+  const edge=Math.min(1,(Math.abs(lum-(.2126*d[right]+.7152*d[right+1]+.0722*d[right+2]))+Math.abs(lum-(.2126*d[down]+.7152*d[down+1]+.0722*d[down+2])))/72);
+  const v=clamp(((lum/255-.5)*contrast+.5)),binary=v>=threshold?1:.025;
+  let tone=v*(1-posterize)+binary*posterize;
+  const screen=(Math.sin(x*.82)*Math.sin(y*.82)+1)*.5;
+  tone=clamp(tone-(screen-.5)*halftone*.42-edge*edgeInk*.68+(rng()-.5)*.018);
+  for(let k=0;k<3;k++)o[i+k]=clamp((ink[k]+(paper[k]-ink[k])*tone)/255)*255;
+  o[i+3]=d[i+3];
+ }
+ ctx.putImageData(out,0,0);
 }
 function lightLeak(ctx,c,p){
  if(p.amount<=0)return;
@@ -237,6 +365,10 @@ function applyEffect(type,source,target,p,scratch,seed=1){
   case"exposure":exposure(ctx,target,p);break;
   case"lens":lens(ctx,source,target,p,scratch);break;
   case"film":film(ctx,source,target,scratch,p,seed);break;
+  case"halation":halation(ctx,target,p,seed);break;
+  case"diffusion":diffusion(ctx,source,target,p);break;
+  case"grime":grime(ctx,target,p,seed);break;
+  case"xerox":xerox(ctx,target,p,seed);break;
   case"bloom":glow(ctx,source,target,scratch,p.threshold,p.intensity,p.radius,p.color);break;
   case"lightLeak":lightLeak(ctx,target,p);break;
   case"gate":gate(ctx,source,target,p,seed,scratch);break;
