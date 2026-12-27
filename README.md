@@ -42,8 +42,7 @@ The field set retains intermediate outputs by stage. Fields are runtime resource
 | Digital-to-paper | Linear radiance → paper/toner coverage and reflectance |
 | Paper surface | Paper reflectance → fibre, tooth and directional microstructure |
 | CMYK separation | Linear radiance → independent cyan, magenta, yellow and black plate coverage plus preserved alpha |
-| Registered ink transfer | CMYK coverage → four screened plates, registration offsets and paper absorption |
-| Risograph/offset transfer | Plate coverage → registered halftone ink absorption on paper |
+| Registered CMYK print transfer | CMYK+A → rotated geometric AM dots or seeded FM microdots, independent plate registration, ink trapping, edge spread, spectral absorption and substrate scatter |
 | Xerox generation | Paper reflectance → repeated scanner/toner transfer with cumulative copy degradation |
 | Scanner capture | Paper reflectance → channel-adjusted scanner linear radiance |
 
@@ -73,6 +72,12 @@ Night camcorder, PAL home video and CRT looks remain in the earlier Canvas effec
 
 Preset cards render thumbnails through the actual process chain at thumbnail resolution; they are not hand-drawn stand-ins or remote images. Changing the source regenerates the thumbnails.
 
+### Print-fidelity acceptance
+
+`tests/fixtures/print-reference-chart.json` is a deterministic 12-patch reference target containing paper white, rich black, CMY primaries, RGB overprints, neutral patches, fine bars and a hard edge. `tests/print-fidelity.test.mjs` checks plate separation, geometric/stochastic screen texture, deterministic seeds, wet-on-wet trapping, local edge growth, coated/uncoated absorption, alpha and finite-value health. The fixture is intended to become the stable baseline for future scan-derived reference targets.
+
+The print transfer uses rotated screen coordinates per plate, independent registration offsets, a circular AM dot cell with antialiased edges and a seeded spatial FM threshold field. Overprint transfer efficiency and compensation are separate controls. Paper profiles provide ink absorption, lateral spread and subsurface-scatter coefficients; these remain art-directed approximations pending measured paper/ink references.
+
 ## Material microscope
 
 The microscope exposes each real intermediate field, including the original input. It reports:
@@ -99,7 +104,7 @@ The GitHub Actions workflow also checks JavaScript syntax for all source files.
 
 ## Current limits
 
-The models are physical-process approximations, not a laboratory-calibrated simulator. Full spectral radiometry, measured film sensitometry, emulsion clump statistics, paper gloss/specular response, calibrated DPI halftone rasterisation, toner electrostatics, ink trapping/drying, true optical PSF measurement and scanner MTF are future fidelity work. Canvas 2D and typed arrays remain the current execution backend; full-resolution 4K performance still needs benchmarking.
+The models are physical-process approximations, not a laboratory-calibrated simulator. Full spectral radiometry, measured film sensitometry, emulsion clump statistics, paper gloss/specular response, calibrated DPI halftone rasterisation, toner electrostatics, time-dependent ink trapping/drying, true optical PSF measurement and scanner MTF are still future fidelity work. The current trapping and paper-absorption models are deterministic first-order approximations, not measured press profiles. Canvas 2D and typed arrays remain the current execution backend; full-resolution 4K performance still needs benchmarking.
 
 ## Roadmap
 
