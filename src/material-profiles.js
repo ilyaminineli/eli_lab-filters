@@ -19,10 +19,15 @@ const XEROX_MACHINES=[
  {id:"office-copier-generation-2",name:"Office copier / second generation",version:1,threshold:.31,gain:1.46,edgeSpread:.28,backgroundLift:.045,noise:.024,tonerDensity:.88,registration:.42,scanMtf:.57},
  {id:"cheap-copy-shop",name:"Low-cost copy shop",version:1,threshold:.34,gain:1.55,edgeSpread:.36,backgroundLift:.065,noise:.035,tonerDensity:.94,registration:.7,scanMtf:.48}
 ];
+const PRINT_SYSTEMS=[
+ {id:"risograph-three-colour",name:"Three-colour risograph",version:1,screenFrequency:72,screenMode:"am",dotGain:.14,inkDensity:.88,registration:.85,blackGeneration:.28,absorption:[[.08,.62,.72],[.74,.1,.42],[.82,.72,.08],[.96,.94,.86]]},
+ {id:"offset-cmyk",name:"Sheet-fed offset CMYK",version:1,screenFrequency:110,screenMode:"am",dotGain:.085,inkDensity:.96,registration:.18,blackGeneration:.88,absorption:[[.06,.62,.78],[.76,.08,.42],[.82,.75,.04],[.98,.97,.92]]},
+ {id:"cheap-duplicator",name:"Stencil duplicator / rough spot ink",version:1,screenFrequency:48,screenMode:"fm",dotGain:.2,inkDensity:.82,registration:1.4,blackGeneration:.12,absorption:[[.12,.55,.72],[.68,.12,.42],[.78,.65,.12],[.9,.88,.76]]}
+];
 const OPTICAL_MATERIALS=[
  {id:"coated-spherical",name:"Coated spherical photographic lens",version:1,halationScale:[.22,.72,2.1],halationWeight:[.56,.3,.14],spectralSpread:[1,.55,.24],veil:.025,aberration:.12},
  {id:"uncoated-vintage",name:"Uncoated vintage lens",version:1,halationScale:[.35,1,2.8],halationWeight:[.42,.36,.22],spectralSpread:[1,.7,.4],veil:.065,aberration:.24},
  {id:"soft-filter",name:"Weak diffusion filter",version:1,halationScale:[.18,.58,1.55],halationWeight:[.62,.28,.1],spectralSpread:[.9,.64,.4],veil:.035,aberration:.06}
 ];
-global.ELIFiltersMaterialProfiles={FILM_MATERIALS,PAPER_MATERIALS,XEROX_MACHINES,OPTICAL_MATERIALS};
+global.ELIFiltersMaterialProfiles={FILM_MATERIALS,PAPER_MATERIALS,XEROX_MACHINES,PRINT_SYSTEMS,OPTICAL_MATERIALS};
 })(window);
