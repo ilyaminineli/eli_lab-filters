@@ -6,6 +6,8 @@ const PROCESS_DEFS={
  "optical-halation":{version:1,domain:"raster-field",input:"linear-radiance",output:"linear-radiance",name:"Image-derived optical halation"},
  "crisp-diffusion":{version:1,domain:"raster-field",input:"linear-radiance",output:"linear-radiance",name:"Highlight-dependent diffusion"},
  "film-develop":{version:1,domain:"raster-field",input:"linear-radiance",output:"negative-density",name:"Photochemical film development"},
+ "integral-instant-exposure":{version:1,domain:"raster-field",input:"linear-radiance",output:"instant-layer-stack",name:"Integral instant-film layer formation"},
+ "integral-instant-reveal":{version:1,domain:"raster-field",input:"instant-layer-stack",output:"paper-reflectance",name:"Integral instant-film diffusion and reveal"},
  "silver-gelatin-print":{version:1,domain:"raster-field",input:"negative-density",output:"paper-reflectance",name:"Negative-to-paper exposure"},
  "digital-to-paper":{version:1,domain:"raster-field",input:"linear-radiance",output:"paper-reflectance",name:"Digital image to ink/paper transfer"},
  "ink-separation":{version:1,domain:"raster-field",input:"linear-radiance",output:"ink-coverage",name:"CMYK colour separation"},
@@ -153,6 +155,39 @@ function processFilmDevelop(input,p,seed){
  return output;
 }
 function resolvePaper(p){return resolveProfile(P.PAPER_MATERIALS,p.paperProfile,p.__profileSnapshots?.paperProfile);}
+function processIntegralInstantExposure(input,p,seed){
+ if(input.representation!=="linear-radiance")throw new TypeError("Integral instant exposure requires linear-radiance");
+ const profile=resolveFilm({filmProfile:p.filmProfile??4,__profileSnapshots:p.__profileSnapshots}),output=F.createField("integral-instant / layer stack",input.width,input.height,7,{representation:"instant-layer-stack",units:"fractional-layer-density",channelNames:["cyan-dye","magenta-dye","yellow-dye","developer","opacifier","white-receiver","alpha"],range:{min:0,max:2},alphaChannel:6});
+ const src=input.data,d=output.data,stops=Number(p.exposureStops??0),exposure=Math.pow(2,Math.max(-6,Math.min(6,stops))),rng=seeded(seed);
+ for(let i=0,j=0;i<src.length;i+=4,j+=7){
+  const rgb=[src[i],src[i+1],src[i+2]],luma=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+  const response=rgb.map((v,c)=>Math.pow(clamp((v*exposure*profile.sensitivity[c])/(v*exposure*profile.sensitivity[c]+profile.midExposure)),profile.gamma[c]));
+  d[j]=clamp((1-response[0])*profile.maxDensity[0]+profile.baseFog[0]);
+  d[j+1]=clamp((1-response[1])*profile.maxDensity[1]+profile.baseFog[1]);
+  d[j+2]=clamp((1-response[2])*profile.maxDensity[2]+profile.baseFog[2]);
+  d[j+3]=clamp((1-luma)*.72+(rng()-.5)*.012);
+  d[j+4]=clamp((1-Math.max(...rgb))*.34);
+  d[j+5]=clamp(.88+Math.min(...rgb)*.08);
+  d[j+6]=src[i+3];
+ }
+ output.metadata={operator:"integral-instant-layer-formation",profile:profile.id,seed,exposureStops:stops,layers:["dye-image-receiving","developer-reagent","opacifier","white-receiver"]};
+ return output;
+}
+function processIntegralInstantReveal(input,p,seed){
+ if(input.representation!=="instant-layer-stack"||input.channels!==7)throw new TypeError("Integral instant reveal requires an instant layer stack");
+ const paper=resolvePaper({paperProfile:p.paperProfile??"rc-colour-gloss",__profileSnapshots:p.__profileSnapshots}),output=createOutputLike(input,"integral-instant / revealed image","paper-reflectance","relative-reflectance"),src=input.data,d=output.data;
+ const dyeDensity=[Number(p.cyanDensity??1),Number(p.magentaDensity??1),Number(p.yellowDensity??1)],whiteBalance=p.whiteBalance||[1,.99,.95];
+ for(let i=0;i<src.length;i+=7){
+  const dyes=[src[i],src[i+1],src[i+2]];
+  for(let c=0;c<3;c++){
+   const transmission=Math.pow(10,-Math.max(0,dyes[c]*dyeDensity[c]+src[i+3]*.12+src[i+4]*.08));
+   d[(i/7)*4+c]=clamp(paper.whitePoint[c]*src[i+5]*whiteBalance[c]*transmission);
+  }
+  d[(i/7)*4+3]=src[i+6];
+ }
+ output.metadata={operator:"integral-instant-diffusion-transfer",seed,paper:paper.id,sourceLayers:input.metadata?.layers||[]};
+ return output;
+}
 function processPaperPrint(input,p,seed){
  if(input.representation!=="negative-density")throw new TypeError("Paper printing requires negative-density");
  const profile=resolvePaper(p),stops=Number(p.exposureStops??0),exposure=Math.pow(2,Math.max(-6,Math.min(6,stops)));
@@ -490,6 +525,8 @@ function applyMaterialProcess(state,node){
   case"optical-halation":output=processHalation(input,p,seed);break;
   case"crisp-diffusion":output=processDiffusion(input,p,seed);break;
   case"film-develop":output=processFilmDevelop(input,p,seed);break;
+  case"integral-instant-exposure":output=processIntegralInstantExposure(input,p,seed);break;
+  case"integral-instant-reveal":output=processIntegralInstantReveal(input,p,seed);break;
   case"silver-gelatin-print":output=processPaperPrint(input,p,seed);break;
   case"digital-to-paper":output=processDigitalToPaper(input,p,seed);break;
   case"ink-separation":output=processInkSeparation(input,p,seed);break;
