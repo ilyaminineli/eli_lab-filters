@@ -78,7 +78,7 @@ function sampleMedian(image,rect,h,channel){
  const x0=rect.x+rect.width*.24,x1=rect.x+rect.width*.76,y0=rect.y+rect.height*.24,y1=rect.y+rect.height*.76;
  for(let gy=0;gy<7;gy++)for(let gx=0;gx<7;gx++){
   const p=project(h,x0+(x1-x0)*(gx+.5)/7,y0+(y1-y0)*(gy+.5)/7);
-  const x=Math.round(p.x*width),y=Math.round(p.y*height);
+  const x=Math.round(p.x),y=Math.round(p.y);
   if(x<0||y<0||x>=width||y>=height)continue;
   const i=(y*width+x)*4;values.push(data[i+channel]);
  }
@@ -88,7 +88,7 @@ function sampleMedian(image,rect,h,channel){
 function sampleMean(image,rect,h,channel){
  let sum=0,count=0;const {width,height,data}=image;
  for(let gy=0;gy<18;gy++)for(let gx=0;gx<18;gx++){
-  const p=project(h,rect.x+rect.width*(gx+.5)/18,rect.y+rect.height*(gy+.5)/18),x=Math.round(p.x*width),y=Math.round(p.y*height);
+  const p=project(h,rect.x+rect.width*(gx+.5)/18,rect.y+rect.height*(gy+.5)/18),x=Math.round(p.x),y=Math.round(p.y);
   if(x<0||y<0||x>=width||y>=height)continue;sum+=data[(y*width+x)*4+channel]/255;count++;
  }
  if(count<50)throw new Error("Insufficient scan coverage for patch measurement");
