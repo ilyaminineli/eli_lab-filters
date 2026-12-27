@@ -406,11 +406,16 @@ function processScannerCapture(input,p,seed){
  output.metadata={operator:"flatbed-scanner-capture",seed};
  return output;
 }
-function createStateFromCanvas(canvas){
+function createStateFromCanvas(canvas,options={}){
  const fields=new F.MaterialFieldSet(canvas.width,canvas.height),source=F.canvasToLinearRadiance(canvas,"source-linear-radiance");
  fields.set(source.name,source);fields.current=source.name;
  const stats=F.inspectField(source);
- return {fields,currentField:source.name,diagnostics:[{id:"SOURCE",type:"source",input:"sRGB / canvas",output:source.name,representation:source.representation,stats,valid:stats.valid}],width:canvas.width,height:canvas.height};
+ return {
+  fields,previews:new Map(),retainAllFields:options.retainAllFields!==false,
+  microscopeMaxSide:options.microscopeMaxSide??384,currentField:source.name,
+  diagnostics:[{id:"SOURCE",type:"source",input:"sRGB / canvas",output:source.name,representation:source.representation,stats,valid:stats.valid}],
+  width:canvas.width,height:canvas.height
+ };
 }
 function applyMaterialProcess(state,node){
  const definition=PROCESS_DEFS[node.type];
@@ -433,8 +438,12 @@ function applyMaterialProcess(state,node){
   default:throw new Error("Material process has no evaluator: "+node.type);
  }
  const key=(node.id||node.type)+"@"+state.diagnostics.length;
- state.fields.set(key,output);state.currentField=key;
  const stats=F.inspectField(output),entry={id:node.id||node.type,type:node.type,input:input.name,output:key,representation:output.representation,stats,valid:stats.valid};
+ if(!state.retainAllFields){
+  state.previews.set(input.name,F.snapshotField(input,state.microscopeMaxSide));
+  state.fields.delete(input.name);
+ }
+ state.fields.set(key,output);state.currentField=key;
  state.diagnostics.push(entry);
  if(!stats.valid)throw new Error(node.type+" produced non-finite values");
  return output;
