@@ -92,6 +92,20 @@ The microscope exposes the original input and each real intermediate stage. Inte
 
 This diagnostic path was added after the earlier grime sampler produced invalid values that appeared as black output. The corrected sampler is guarded, and the material graph stops on non-finite field output.
 
+## Material provenance and genealogy
+
+The **MATERIAL HISTORY** panel records committed transfers as a directed artifact graph:
+- one immutable source root, identified by a bounded sampled fingerprint plus exact dimensions;
+- named branches with explicit root and head artifact IDs;
+- committed transfer artifacts containing a versioned snapshot of the ordered process recipe, enabled states, parameters, process versions, deterministic seeds, output representation and microscope diagnostics;
+- lineage traversal, replay, branch-from-any-generation and A/B comparison against any historical artifact.
+
+The graph stores process descriptors and compact diagnostics, **not full-resolution output images or typed-array fields**. Selecting or branching from an earlier artifact reconstructs it by replaying its lineage from the unchanged source with the recorded engine seed and per-stage seeds. This trades some replay time for bounded memory and a reproducible history. The original input is never mutated.
+
+History is automatically stored in browser local storage by source fingerprint. It can also be exported as ELI_MATERIAL_HISTORY v1 JSON and imported only when the same source image (matching fingerprint and dimensions) is loaded. The history document does not embed the source image; keep the original file. The fingerprint is a bounded identity guard, not a cryptographic checksum.
+
+A transfer becomes part of the genealogy only when **COMMIT AS ARTIFACT** is used. Editing sliders and previewing a chain does not create history nodes. Branching from an older node creates a new branch instead of rewriting later artifacts on the existing branch.
+
 ## Local development and tests
 
 No installation is required for the application. Open `index.html` in a modern browser.
