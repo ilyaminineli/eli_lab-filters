@@ -323,7 +323,7 @@ function processSpotInkTransfer(input,p,seed,workflow){
  const frequency=Math.max(.005,Math.min(.5,Number(p.screenFrequency??72)/1000)),mode=p.screenMode==="fm"||p.screenMode===1?1:0;
  const registration=Math.max(0,Number(p.registration??.5)),angleBase=Number(p.screenAngle??15)*Math.PI/180;
  const noises=mode?Array.from({length:plates},(_,i)=>makeNoiseGrid(Math.max(8,Math.ceil(w/2)),Math.max(8,Math.ceil(h/2)),seeded(seed+i*3571+19))):null;
- const offsets=Array.from({length:plates},(_,i)=>[(Math.sin(i*2.399)*registration*.45),(Math.cos(i*2.399)*registration*.45)]);
+ const offsets=Array.from({length:plates},(_,i)=>workflow==="offset"?[Math.sin(i*2.399)*registration*.08,Math.cos(i*2.399)*registration*.08]:workflow==="stencil"?[Math.sin(i*2.399)*registration*.8,Math.cos(i*2.399)*registration*.8]:[Math.sin(i*2.399)*registration*.45,Math.cos(i*2.399)*registration*.45]);
  const masks=[];
  for(let plate=0;plate<plates;plate++){
   const mask=new Float32Array(w*h),[dx,dy]=offsets[plate],angle=angleBase+plate*Math.PI/Math.max(1,plates),cos=Math.cos(angle),sin=Math.sin(angle);
@@ -347,7 +347,7 @@ function processSpotInkTransfer(input,p,seed,workflow){
   }
   d[o+3]=src[pixel*input.channels+input.alphaChannel];
  }
- output.metadata={operator:workflow+"-spot-master-transfer",workflow,seed,plateCount:plates,plateNames:meta.map(item=>item.name),plateOffsets:offsets,screenMode:mode?"fm":"am",screenFrequency:frequency*1000,paper:paper.id};
+ output.metadata={operator:workflow+"-spot-master-transfer",workflow,seed,plateCount:plates,plateNames:meta.map(item=>item.name),plateOffsets:offsets,screenMode:mode?"fm":"am",screenFrequency:frequency*1000,trapEfficiency:trap,paper:paper.id};
  return output;
 }
 function processRisographTransfer(input,p,seed){
