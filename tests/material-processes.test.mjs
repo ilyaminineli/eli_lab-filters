@@ -169,6 +169,24 @@ test("xerox generations expose scanner MTF, feed registration and per-generation
  assert.ok(history.every(entry=>entry.meanTonerCoverage>=0&&entry.meanTonerCoverage<=1));
  assert.notEqual(history[0].meanInputOpticalDensity,history[2].meanInputOpticalDensity);
 });
+test("interactive microscope retains bounded previews while keeping the current field full resolution",()=>{
+ const width=800,height=600,pixels=new Uint8ClampedArray(width*height*4);
+ for(let i=0;i<pixels.length;i+=4){pixels[i]=120;pixels[i+1]=90;pixels[i+2]=70;pixels[i+3]=i%16===0?160:255;}
+ const canvas={width,height,getContext(){return {getImageData(){return {data:pixels};}};}};
+ const state=processes.createStateFromCanvas(canvas,{retainAllFields:false,microscopeMaxSide:128});
+ processes.applyMaterialProcess(state,{id:"direct",type:"digital-to-paper",parameters:{paperProfile:"matte-cotton",gamma:1.08},seed:4});
+ processes.applyMaterialProcess(state,{id:"surface",type:"paper-surface",parameters:{paperProfile:"matte-cotton",strength:.4},seed:5});
+ assert.equal(state.fields.names().length,1);
+ assert.equal(state.fields.get("surface@2").width,width);
+ assert.equal(state.fields.get("surface@2").height,height);
+ assert.equal(state.previews.get("source-linear-radiance").representation,"linear-radiance");
+ assert.ok(state.previews.get("source-linear-radiance").width<=128);
+ assert.ok(state.previews.get("source-linear-radiance").height<=128);
+ assert.equal(state.previews.get("direct@1").representation,"paper-reflectance");
+ assert.equal(state.previews.get("direct@1").metadata.microscopePreview.sourceWidth,width);
+ assert.equal(state.diagnostics[0].stats.width,width);
+ assert.equal(state.diagnostics[1].stats.width,width);
+});
 test("rejects incompatible process input before mutating field state",()=>{
  const state=processes.createStateFromCanvas(sourceCanvas());
  assert.throws(()=>processes.applyMaterialProcess(state,{type:"paper-surface"}),/requires paper-reflectance/);
