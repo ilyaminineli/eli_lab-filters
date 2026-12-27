@@ -8,7 +8,7 @@ All foundation work currently lives in this repository: material fields, physica
 
 ## Catalogue audit
 
-The current filter/operator inventory, duplication findings, preset mismatches and proposed canonical taxonomy are documented in [FILTER_CATALOGUE_AUDIT.md](docs/FILTER_CATALOGUE_AUDIT.md). C0 is an audit only; no processing implementation was changed.
+The current filter/operator inventory, duplication findings, preset mismatches and proposed canonical taxonomy are documented in [FILTER_CATALOGUE_AUDIT.md](docs/FILTER_CATALOGUE_AUDIT.md). C0 established the catalogue audit. C1 adds an explicit execution-domain registry and grouped picker; it does not change processing implementations or remove legacy IDs.
 
 ## Processing architecture
 
@@ -149,6 +149,7 @@ The models are physical-process approximations, not a laboratory-calibrated simu
 - `src/material-processes.js` — physical-process registry and evaluators
 - `src/material-profiles.js` — versioned film, paper, optical, print and copier profiles
 - `src/looks.js` — preset recipes and stage parameter schemas
+- `src/filter-registry.js` — execution domains, canonical concept aliases and picker grouping
 - `src/effects.js` — legacy Canvas effect operators
 - `src/profiles.js` — legacy video, lens and CRT profiles
 - `src/sample-scene.js` — editable sample artwork
