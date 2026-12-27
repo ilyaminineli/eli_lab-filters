@@ -198,6 +198,22 @@ function processPaperSurface(input,p,seed){
 function blurSingleChannel(data,width,height,sigma){
  return gaussianBlur(data,width,height,1,sigma);
 }
+function dilateSingleChannel(data,width,height,radius){
+ const r=Math.max(0,Math.min(8,Math.ceil(radius)));
+ if(r===0)return data.slice();
+ const horizontal=new Float32Array(data.length),out=new Float32Array(data.length);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  let maximum=0;
+  for(let k=-r;k<=r;k++)maximum=Math.max(maximum,data[y*width+Math.max(0,Math.min(width-1,x+k))]);
+  horizontal[y*width+x]=maximum;
+ }
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  let maximum=0;
+  for(let k=-r;k<=r;k++)maximum=Math.max(maximum,horizontal[Math.max(0,Math.min(height-1,y+k))*width+x]);
+  out[y*width+x]=maximum;
+ }
+ return out;
+}
 function processInkSeparation(input,p,seed){
  if(input.representation!=="linear-radiance")throw new TypeError("Ink separation requires linear-radiance");
  const blackGeneration=clamp(p.blackGeneration??.72);
