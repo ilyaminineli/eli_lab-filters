@@ -30,7 +30,14 @@ const groups=Object.freeze(Object.keys(DOMAIN).map(domain=>Object.freeze({
  entries:Object.freeze(entries.filter(entry=>entry.domain===domain).sort((a,b)=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name)))
 })).filter(group=>group.entries.length));
 function get(id){return byId[id]||null;}
-function migrateNode(node){\n if(!node||typeof node.type!=="string")return node;\n const params=Object.assign({},node.params||node.parameters||{});\n if(node.type==="halation")return Object.assign({},node,{type:"optical-halation",params:{opticalProfile:params.warmth>=.6?1:0,threshold:params.threshold??.58,strength:params.strength??.42,radius:params.radius??16}});\n if(node.type==="diffusion")return Object.assign({},node,{type:"crisp-diffusion",params:{radius:params.radius??1.8,strength:params.softness??.12,clarity:params.clarity??.06,highlightProtect:params.highlightProtect??.3}});\n return node;\n}\nfunction validate(){
+function migrateNode(node){
+ if(!node||typeof node.type!=="string")return node;
+ const params=Object.assign({},node.params||node.parameters||{});
+ if(node.type==="halation")return Object.assign({},node,{type:"optical-halation",params:{opticalProfile:params.warmth>=.6?1:0,threshold:params.threshold??.58,strength:params.strength??.42,radius:params.radius??16}});
+ if(node.type==="diffusion")return Object.assign({},node,{type:"crisp-diffusion",params:{radius:params.radius??1.8,strength:params.softness??.12,clarity:params.clarity??.06,highlightProtect:params.highlightProtect??.3}});
+ return node;
+}
+function validate(){
  const errors=[];
  for(const [id,spec] of Object.entries(catalog.EFFECTS)){
   const entry=byId[id];
