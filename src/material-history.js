@@ -12,13 +12,15 @@ function hashString(text){
 }
 function fingerprintCanvas(canvas){
  if(!canvas||!Number.isSafeInteger(canvas.width)||!Number.isSafeInteger(canvas.height)||canvas.width<1||canvas.height<1)throw new TypeError("A valid source canvas is required");
- const ctx=canvas.getContext("2d",{willReadFrequently:true});
- const image=ctx.getImageData(0,0,canvas.width,canvas.height),data=image.data;
- // Sample a fixed number of evenly distributed RGBA positions. This is an identity guard,
- // not a cryptographic checksum; the document also stores exact dimensions.
- const samples=Math.min(8192,canvas.width*canvas.height),parts=[canvas.width+"x"+canvas.height];
+ const sampleCanvas=document.createElement("canvas");sampleCanvas.width=96;sampleCanvas.height=96;
+ const sampleContext=sampleCanvas.getContext("2d",{willReadFrequently:true});
+ sampleContext.drawImage(canvas,0,0,96,96);
+ const data=sampleContext.getImageData(0,0,96,96).data;
+ // A bounded spatial sample is an identity guard, not a cryptographic checksum.
+ // Original dimensions are part of the key; raw source pixels are never persisted.
+ const samples=8192,parts=[canvas.width+"x"+canvas.height];
  for(let i=0;i<samples;i++){
-  const pixel=Math.floor((i+.5)*(canvas.width*canvas.height)/samples),offset=pixel*4;
+  const pixel=Math.floor((i+.5)*96*96/samples),offset=pixel*4;
   parts.push(data[offset]+","+data[offset+1]+","+data[offset+2]+","+data[offset+3]);
  }
  return "sampled-fnv1a-v1:"+hashString(parts.join("|"));
