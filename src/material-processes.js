@@ -8,6 +8,8 @@ const PROCESS_DEFS={
  "film-develop":{version:1,domain:"raster-field",input:"linear-radiance",output:"negative-density",name:"Photochemical film development"},
  "silver-gelatin-print":{version:1,domain:"raster-field",input:"negative-density",output:"paper-reflectance",name:"Negative-to-paper exposure"},
  "digital-to-paper":{version:1,domain:"raster-field",input:"linear-radiance",output:"paper-reflectance",name:"Digital image to ink/paper transfer"},
+ "ink-separation":{version:1,domain:"raster-field",input:"linear-radiance",output:"ink-coverage",name:"Colour plate separation"},
+ "risograph-transfer":{version:1,domain:"raster-field",input:"ink-coverage",output:"paper-reflectance",name:"Multi-plate ink transfer"},
  "paper-surface":{version:1,domain:"raster-field",input:"paper-reflectance",output:"paper-reflectance",name:"Paper fibre and tooth"},
  "xerox-generation":{version:1,domain:"raster-field",input:"paper-reflectance",output:"paper-reflectance",name:"Electrophotographic copy generation"},
  "scanner-capture":{version:1,domain:"raster-field",input:"paper-reflectance",output:"linear-radiance",name:"Flatbed scanner capture"}
@@ -196,6 +198,71 @@ function processPaperSurface(input,p,seed){
 function blurSingleChannel(data,width,height,sigma){
  return gaussianBlur(data,width,height,1,sigma);
 }
+function processInkSeparation(input,p,seed){
+ if(input.representation!=="linear-radiance")throw new TypeError("Ink separation requires linear-radiance");
+ const blackGeneration=clamp(p.blackGeneration??.72),output=F.createField(
+  "ink-coverage / CMYK plates",input.width,input.height,4,{
+   representation:"ink-coverage",units:"fractional-coverage",
+   channelNames:["cyan","magenta","yellow","alpha"],range:{min:0,max:1},alphaChannel:3
+  }
+ );
+ const src=input.data,d=output.data;
+ for(let i=0;i<src.length;i+=4){
+  const cyan=1-clamp(src[i]),magenta=1-clamp(src[i+1]),yellow=1-clamp(src[i+2]);
+  const black=Math.min(cyan,magenta,yellow)*blackGeneration;
+  d[i]=clamp(cyan-black);d[i+1]=clamp(magenta-black);d[i+2]=clamp(yellow-black);d[i+3]=src[i+3];
+ }
+ output.metadata={operator:"subtractive-colour-separation",blackGeneration,seed};
+ return output;
+}
+function processRisographTransfer(input,p,seed){
+ if(input.representation!=="ink-coverage")throw new TypeError("Risograph transfer requires ink-coverage");
+ const system=resolveProfile(P.PRINT_SYSTEMS,p.printSystem),paper=resolvePaper(p),w=input.width,h=input.height,src=input.data;
+ const output=createOutputLike(input,"risograph-print / "+system.id,"paper-reflectance","relative-reflectance");
+ const d=output.data,rng=seeded(seed),registration=Math.max(0,Number(p.registration??system.registration));
+ const dotGain=clamp(p.dotGain??system.dotGain),inkDensity=clamp(p.inkDensity??system.inkDensity);
+ const blackGeneration=clamp(p.blackGeneration??system.blackGeneration),frequency=Number(p.screenFrequency??system.screenFrequency)/1000;
+ const mode=Number(p.screenMode??(system.screenMode==="fm"?1:0));
+ const angles=[15,75,0,45].map(x=>x*Math.PI/180);
+ const offsets=[[-.72,.2],[.43,-.36],[.16,.64],[0,0]].map(([x,y])=>[x*registration,y*registration]);
+ const absorb=system.absorption;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4,coverages=[];
+  for(let plate=0;plate<3;plate++){
+   const [dx,dy]=offsets[plate],coverage=clamp(samplePlane(src,w,h,4,x+dx,y+dy,plate));
+   const grown=clamp(coverage+dotGain*coverage*(1-coverage)*1.35);
+   let deposit;
+   if(mode===1)deposit=grown>rng()?1:0;
+   else{
+    const angle=angles[plate],u=(x*Math.cos(angle)+y*Math.sin(angle))*frequency*Math.PI*2;
+    const v=(-x*Math.sin(angle)+y*Math.cos(angle))*frequency*Math.PI*2;
+    const screen=.5+.25*(Math.sin(u)+Math.sin(v));
+    deposit=smoothstep(screen-.12,screen+.12,grown);
+   }
+   coverages.push(deposit);
+  }
+  const rawBlack=Math.min(
+   samplePlane(src,w,h,4,x,y,0),
+   samplePlane(src,w,h,4,x,y,1),
+   samplePlane(src,w,h,4,x,y,2)
+  )*blackGeneration;
+  const kCoverage=clamp(rawBlack+dotGain*rawBlack*(1-rawBlack));
+  const plates=[coverages[0],coverages[1],coverages[2],kCoverage];
+  for(let channel=0;channel<3;channel++){
+   let density=0;
+   for(let plate=0;plate<4;plate++)density+=plates[plate]*inkDensity*absorb[plate][channel];
+   const paperGrain=(rng()-.5)*paper.fiberStrength*.08;
+   d[i+channel]=clamp(paper.whitePoint[channel]*Math.pow(10,-density)*(1+paperGrain));
+  }
+  d[i+3]=src[i+3];
+ }
+ output.metadata={
+  operator:"registered-halftone-ink-transfer",profile:system.id,paper:paper.id,seed,
+  screenMode:mode===1?"fm":"am",screenFrequency:frequency*1000,registrationPx:registration,
+  plateOffsets:offsets
+ };
+ return output;
+}
 function processXerox(input,p,seed){
  if(input.representation!=="paper-reflectance")throw new TypeError("Xerox generation requires paper-reflectance");
  const machine=resolveProfile(P.XEROX_MACHINES,p.machineProfile);
@@ -264,6 +331,8 @@ function applyMaterialProcess(state,node){
   case"film-develop":output=processFilmDevelop(input,p,seed);break;
   case"silver-gelatin-print":output=processPaperPrint(input,p,seed);break;
   case"digital-to-paper":output=processDigitalToPaper(input,p,seed);break;
+  case"ink-separation":output=processInkSeparation(input,p,seed);break;
+  case"risograph-transfer":output=processRisographTransfer(input,p,seed);break;
   case"paper-surface":output=processPaperSurface(input,p,seed);break;
   case"xerox-generation":output=processXerox(input,p,seed);break;
   case"scanner-capture":output=processScannerCapture(input,p,seed);break;
