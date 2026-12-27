@@ -27,7 +27,7 @@ Legacy Canvas effects and physical material operators can coexist in the ordered
 | `paper-reflectance` | Paper and print reflectance |
 | `ink-coverage` | Five-channel cyan, magenta, yellow, black and alpha coverage |
 
-The field set retains intermediate outputs by stage. Fields are runtime resources, not serialized presets or project state. A 24-megapixel ceiling and 256 MB per-field allocation budget prevent uncontrolled field allocation.
+Interactive rendering retains only the current full-resolution field plus bounded visual snapshots (384 px maximum side) for earlier microscope stages. Numeric diagnostics are computed on the original full-resolution fields before compaction. The standalone process evaluator can retain full intermediates for tests. Fields are runtime resources, not serialized presets or project state. A 24-megapixel ceiling and 256 MB per-field allocation budget prevent uncontrolled field allocation.
 
 ## Physical process operators
 
@@ -43,7 +43,7 @@ The field set retains intermediate outputs by stage. Fields are runtime resource
 | Paper surface | Paper reflectance → fibre, tooth and directional microstructure |
 | CMYK separation | Linear radiance → independent cyan, magenta, yellow and black plate coverage plus preserved alpha |
 | Registered CMYK print transfer | CMYK+A → rotated geometric AM dots or seeded FM microdots, independent plate registration, ink trapping, edge spread, spectral absorption and substrate scatter |
-| Xerox generation | Paper reflectance → repeated scanner/toner transfer with cumulative copy degradation |
+| Xerox generation | Paper reflectance → scanner MTF, feed registration, morphological toner growth and cumulative copy degradation with per-generation microscope metrics |
 | Scanner capture | Paper reflectance → channel-adjusted scanner linear radiance |
 
 Every process declares its required input and output representation. Random operators use explicit seeds. Non-finite output stops the chain and is reported rather than silently becoming black pixels.
@@ -80,7 +80,7 @@ The print transfer uses rotated screen coordinates per plate, independent regist
 
 ## Material microscope
 
-The microscope exposes each real intermediate field, including the original input. It reports:
+The microscope exposes the original input and each real intermediate stage. Interactive previews are bounded snapshots, while the reported numeric statistics are computed from full-resolution data. It reports:
 - representation, dimensions and channel count;
 - per-channel minimum, maximum and mean;
 - luminance distribution;
