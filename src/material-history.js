@@ -72,7 +72,7 @@ function appendArtifact(history,artifact){
  if(!Array.isArray(artifact.recipe)||artifact.recipe.length===0)throw new TypeError("An artifact needs at least one process in its recipe");
  const recipe=artifact.recipe.map((step,index)=>{
   if(!step||typeof step.type!=="string"||!step.type)throw new TypeError("Recipe step "+index+" has no process type");
-  return {id:String(step.id||"process-"+(index+1)),type:step.type,version:Number(step.version||1),domain:step.domain||"legacy",enabled:step.enabled!==false,seed:Number(step.seed??1),parameters:clone(step.parameters||{})};
+  return {id:String(step.id||"process-"+(index+1)),type:step.type,version:Number(step.version||1),domain:step.domain||"legacy",enabled:step.enabled!==false,seed:step.seed===null||step.seed===undefined?null:Number(step.seed),parameters:clone(step.parameters||{})};
  });
  const id="artifact-"+String(history.nextNode++).padStart(5,"0");
  const node={
