@@ -251,9 +251,20 @@ function processRisographTransfer(input,p,seed){
  const absorb=system.absorption,plateMasks=[];
  const fmNoise=mode===1?Array.from({length:4},(_,plate)=>makeNoiseGrid(Math.max(8,Math.ceil(w/2)),Math.max(8,Math.ceil(h/2)),seeded(seed+plate*3571+97))):null;
  for(let plate=0;plate<4;plate++){
-  const mask=new Float32Array(w*h),[dx,dy]=offsets[plate],angle=angles[plate]??0,cos=Math.cos(angle),sin=Math.sin(angle);
+  const coverageField=new Float32Array(w*h),mask=new Float32Array(w*h);
+  const [dx,dy]=offsets[plate],angle=angles[plate]??0,cos=Math.cos(angle),sin=Math.sin(angle);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-   const coverage=clamp(samplePlane(src,w,h,5,x+dx,y+dy,plate));
+   coverageField[y*w+x]=clamp(samplePlane(src,w,h,5,x+dx,y+dy,plate));
+  }
+  // Ink/paper edge spread expands the separated image coverage before screening.
+  // Dot gain remains a separate operation and does not enlarge every halftone cell.
+  if(edgeSpread>0&&paperSpread>0){
+   const expanded=dilateSingleChannel(coverageField,w,h,edgeSpread);
+   const edgeAmount=clamp(edgeInteraction*paperSpread*.42);
+   for(let i=0;i<coverageField.length;i++)coverageField[i]=clamp(coverageField[i]+(expanded[i]-coverageField[i])*edgeAmount);
+  }
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const coverage=coverageField[y*w+x];
    const grown=clamp(coverage+dotGain*coverage*(1-coverage)*1.35);
    let deposit;
    if(mode===1){
@@ -269,11 +280,6 @@ function processRisographTransfer(input,p,seed){
     deposit=clamp(deposit+(1-deposit)*squareFill);
    }
    mask[y*w+x]=deposit;
-  }
-  if(edgeSpread>0&&paperSpread>0){
-   const expanded=dilateSingleChannel(mask,w,h,edgeSpread);
-   const edgeAmount=clamp(edgeInteraction*paperSpread*.42);
-   for(let i=0;i<mask.length;i++)mask[i]=clamp(mask[i]+(expanded[i]-mask[i])*edgeAmount);
   }
   plateMasks.push(mask);
  }
