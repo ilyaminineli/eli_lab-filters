@@ -4,8 +4,22 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const fixture=JSON.parse(readFileSync(new URL("./fixtures/print-reference-chart.json",import.meta.url),"utf8"));
+const writes=[];
+const document={
+ createElement(){
+  return {
+   width:0,height:0,
+   getContext(){
+    return {
+     createImageData(width,height){return {width,height,data:new Uint8ClampedArray(width*height*4)};},
+     putImageData(image){writes.push(new Uint8ClampedArray(image.data));}
+    };
+   }
+  };
+ }
+};
 const window={};
-const context={window,Float32Array,Uint8ClampedArray,Map,Math,Number,Object,Array,RangeError,TypeError,Error};
+const context={window,document,Float32Array,Uint8ClampedArray,Map,Math,Number,Object,Array,RangeError,TypeError,Error};
 for(const path of ["../src/utils.js","../src/material-fields.js","../src/material-profiles.js","../src/material-processes.js"]){
  vm.runInNewContext(readFileSync(new URL(path,import.meta.url),"utf8"),context,{filename:path});
 }
