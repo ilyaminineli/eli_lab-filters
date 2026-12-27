@@ -200,7 +200,7 @@ function blurSingleChannel(data,width,height,sigma){
 }
 function processInkSeparation(input,p,seed){
  if(input.representation!=="linear-radiance")throw new TypeError("Ink separation requires linear-radiance");
- const blackGeneration=clamp(p.blackGeneration??.72),output=F.createField(
+ const output=F.createField(
   "ink-coverage / CMYK plates",input.width,input.height,4,{
    representation:"ink-coverage",units:"fractional-coverage",
    channelNames:["cyan","magenta","yellow","alpha"],range:{min:0,max:1},alphaChannel:3
@@ -209,10 +209,9 @@ function processInkSeparation(input,p,seed){
  const src=input.data,d=output.data;
  for(let i=0;i<src.length;i+=4){
   const cyan=1-clamp(src[i]),magenta=1-clamp(src[i+1]),yellow=1-clamp(src[i+2]);
-  const black=Math.min(cyan,magenta,yellow)*blackGeneration;
-  d[i]=clamp(cyan-black);d[i+1]=clamp(magenta-black);d[i+2]=clamp(yellow-black);d[i+3]=src[i+3];
+  d[i]=cyan;d[i+1]=magenta;d[i+2]=yellow;d[i+3]=src[i+3];
  }
- output.metadata={operator:"subtractive-colour-separation",blackGeneration,seed};
+ output.metadata={operator:"subtractive-colour-separation",seed};
  return output;
 }
 function processRisographTransfer(input,p,seed){
