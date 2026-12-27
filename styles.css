@@ -3,3 +3,13 @@
 .select-control select{width:100%;min-width:0;background:#19191f;color:var(--text);border:1px solid var(--line);padding:7px 8px;font:inherit;font-size:9px;outline:none}
 .select-control select:focus{border-color:#9ba789}
 .select-control option{background:#19191f;color:var(--text)}
+
+.look-card{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:9px;min-height:75px}
+.look-preview{display:block;width:76px;height:58px;object-fit:cover;border:1px solid #34343b;background:#111}
+.look-card-meta{display:flex;flex-direction:column;gap:5px;min-width:0}
+.look-card-top{display:flex;align-items:flex-start;gap:5px}
+.look-card-top b{font-size:8px;line-height:1.35}
+.look-card-top i{font-size:7px;white-space:nowrap}
+.import-look-button{display:inline-flex;align-items:center;position:relative;cursor:pointer}
+.import-look-button input{display:none}
+@media(max-width:700px){.look-card{grid-template-columns:58px minmax(0,1fr);min-height:64px;padding:6px}.look-preview{width:58px;height:48px}}
