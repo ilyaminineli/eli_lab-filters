@@ -134,7 +134,8 @@ function analyzeScan(image,chart,corners,metadata={}){
  if(!image||!image.data||!Number.isInteger(image.width)||!Number.isInteger(image.height)||image.data.length!==image.width*image.height*4)throw new TypeError("Expected RGBA scan ImageData");
  if(!chart||chart.version!==VERSION||!Array.isArray(chart.patches))throw new TypeError("Unsupported calibration chart");
  const h=homographyFromCorners(corners),measurements=chart.patches.map(patch=>{
-  const sampler=patch.id==="fine-lines"?sampleMean:sampleMedian;\n  const rgb=[0,1,2].map(channel=>sampler(image,patch.rect,h,channel));
+  const sampler=patch.id==="fine-lines"?sampleMean:sampleMedian;
+  const rgb=[0,1,2].map(channel=>sampler(image,patch.rect,h,channel));
   return {id:patch.id,reference:patch.rgb.map(v=>v/255),measured:rgb,delta:rgb.map((v,i)=>v-patch.rgb[i]/255)};
  });
  const white=measurements.find(p=>p.id==="paper-white"),black=measurements.find(p=>p.id==="rich-black");
