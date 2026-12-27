@@ -66,3 +66,11 @@
 .effect-choice-material .effect-choice-heading b{color:#b6c49b}
 .effect-choice-imageEffect .effect-choice-heading b{color:#c6a5a0}
 .effect-choice-utility .effect-choice-heading b{color:#a5b7c6}
+
+/* C3 / editable spot-colour master authoring */
+.spot-master-editor{display:flex;flex-direction:column;gap:7px;padding:10px 0;border-top:1px solid var(--line);margin-top:10px}
+.spot-master-heading{font-size:8px;letter-spacing:.12em;color:var(--accent)}
+.spot-master-row{display:grid;grid-template-columns:minmax(0,1fr) 42px auto;gap:6px;align-items:center}
+.spot-master-row input[type=text]{min-width:0;background:#15151a;border:1px solid var(--line);color:var(--text);padding:7px;font:9px monospace}
+.spot-master-row input[type=color]{width:42px;height:29px;padding:2px;background:#15151a;border:1px solid var(--line)}
+.spot-master-row button,.spot-master-editor>button{justify-self:start}
