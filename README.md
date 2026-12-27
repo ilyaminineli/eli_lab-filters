@@ -69,12 +69,12 @@ The still-image/print looks now use physical process chains:
 
 - **35MM NEGATIVE / RC GLOSS** — optical scatter → film development → paper exposure → scanner.
 - **EXPIRED C41 / WARM FIBRE PRINT** — elevated base fog and colour sensitivity → fibre paper → scanner.
-- **INTEGRAL FILM / INSTANT PRINT** — integral-film-inspired response → warm paper surface → scanner.
+- **INTEGRAL FILM / INSTANT PRINT** — dye-image formation → developer/opacifier/receiver layer stack → integral diffusion transfer and reveal → optical scan.
 - **OPTICAL HALATION / NEGATIVE SCAN** — multi-scale halation → highlight-dependent diffusion → negative and paper transfer.
-- **XEROX / THIRD-GENERATION COPY** — direct paper transfer → three successive copier generations → scanner.
-- **RISOGRAPH / THREE-PLATE** — CMYK+A separation → independent plate offsets and halftone → ink absorption and paper surface → scanner.
-- **OFFSET / FOUR-COLOUR PROCESS** — higher black generation, tighter registration and finer angled screens on coated stock.
-- **STENCIL / SPOT-INK DUPLICATOR** — stochastic FM dots, loose registration and absorbent stock.
+- **XEROX / THIRD-GENERATION COPY** — electrophotographic exposure and toner fusing → paper surface → three successive copier generations → optical scan.
+- **RISOGRAPH / THREE-PLATE** — three named spot-colour masters → independent master registration and halftone → ink absorption and paper surface → optical scan.
+- **OFFSET / FOUR-COLOUR PROCESS** — CMYK separation → dedicated offset screening, tight registration and trapping on coated stock.
+- **STENCIL / SPOT-INK DUPLICATOR** — named spot master → coarse stochastic stencil transfer, loose registration and absorbent stock.
 - **SILVER GELATIN / MATTE COTTON** — panchromatic negative → matte cotton paper → scanner.
 
 Night camcorder, PAL home video and CRT looks remain in the earlier Canvas effect model. A full temporal tape/CRT simulation is not claimed yet.
