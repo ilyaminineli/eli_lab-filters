@@ -212,7 +212,7 @@ function processElectrophotographicTransfer(input,p,seed){
  const paper=resolvePaper({paperProfile:p.paperProfile??"office-copier",__profileSnapshots:p.__profileSnapshots}),w=input.width,h=input.height,src=input.data;
  const output=createOutputLike(input,"electrophotographic toner / "+paper.id,"paper-reflectance","relative-reflectance"),d=output.data;
  const exposure=Number(p.exposure??1),charge=clamp(p.charge??.92),latent=Number(p.latentGain??1.18),developer=clamp(p.developer??.94),toner=clamp(p.tonerDensity??.92),fuser=clamp(p.fuserSpread??.12),rng=seeded(seed);
- const sw=Math.max(1,Math.round(w*Math.min(1,Number(p.resolutionScale??.75)))),sh=Math.max(1,Math.round(h*Math.min(1,Number(p.resolutionScale??.75))));
+ const scale=Math.min(.75,1600/Math.max(w,h),Math.max(.2,Number(p.resolutionScale??.75))),sw=Math.max(1,Math.round(w*scale)),sh=Math.max(1,Math.round(h*scale));
  const latentImage=new Float32Array(sw*sh),fused=new Float32Array(sw*sh);
  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){
   const sx=Math.min(w-1,Math.floor((x+.5)*w/sw)),sy=Math.min(h-1,Math.floor((y+.5)*h/sh)),i=(sy*w+sx)*4;
@@ -519,13 +519,15 @@ function processXerox(input,p,seed){
 function processScannerOptics(input,p,seed){
  if(input.representation!=="paper-reflectance")throw new TypeError("Scanner optics requires paper-reflectance");
  const output=F.cloneField(input,"scanner-optics / "+input.name),w=input.width,h=input.height,src=input.data,d=output.data;
- const mtf=clamp(p.mtf??.72),sigma=Math.max(0,Number(p.opticalSigma??(1-mtf)*1.8)),scale=Math.max(.2,Math.min(1,Number(p.samplingScale??.85)));
+ const mtf=clamp(p.mtf??.72),scale=Math.max(.2,Math.min(1,Number(p.samplingScale??.85))),sigma=Math.max(0,Number(p.opticalSigma??(1-mtf)*1.8))*scale;
  const sw=Math.max(1,Math.round(w*scale)),sh=Math.max(1,Math.round(h*scale)),rng=seeded(seed),planes=[];
  for(let c=0;c<3;c++){
-  const plane=new Float32Array(w*h);for(let pixel=0;pixel<w*h;pixel++)plane[pixel]=src[pixel*4+c];
-  const blurred=sigma>0?blurSingleChannel(plane,w,h,sigma):plane,small=new Float32Array(sw*sh);
-  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++)small[y*sw+x]=blurred[Math.min(h-1,Math.floor((y+.5)*h/sh))*w+Math.min(w-1,Math.floor((x+.5)*w/sw))];
-  planes.push(small);
+  const sampled=new Float32Array(sw*sh);
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){
+   const sx=Math.min(w-1,Math.floor((x+.5)*w/sw)),sy=Math.min(h-1,Math.floor((y+.5)*h/sh));
+   sampled[y*sw+x]=src[(sy*w+sx)*4+c];
+  }
+  planes.push(sigma>0?blurSingleChannel(sampled,sw,sh,sigma):sampled);
  }
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=(y*w+x)*4,radial=Math.sqrt(((x-w/2)/(w||1))**2+((y-h/2)/(h||1))**2),shading=1-Number(p.shading??.08)*radial;
