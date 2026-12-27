@@ -327,7 +327,7 @@ function processRisographTransfer(input,p,seed){
 function processXerox(input,p,seed){
  if(input.representation!=="paper-reflectance")throw new TypeError("Xerox generation requires paper-reflectance");
  const machine=resolveProfile(P.XEROX_MACHINES,p.machineProfile,p.__profileSnapshots?.machineProfile);
- const paper=resolvePaper({paperProfile:p.paperProfile||"office-copier"});
+ const paper=resolvePaper({paperProfile:p.paperProfile||"office-copier",__profileSnapshots:p.__profileSnapshots});
  let current=F.cloneField(input,"xerox-source");
  const w=input.width,h=input.height,generations=Math.max(1,Math.min(6,Math.round(p.generations??2)));
  const rng=seeded(seed),history=[],scale=Math.min(1,512/Math.max(w,h));
