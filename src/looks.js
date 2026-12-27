@@ -39,7 +39,7 @@ const LOOKS = [
  {id:"arcade-crt",name:"ARCADE CRT",type:"DISPLAY",description:"Bright arcade tube / slot mask",chain:[
   ["exposure",{brightness:1.06,contrast:1.2,saturation:1.08}],
   ["crt",{displayProfile:2,maskPattern:2,curvature:0.11,scanlines:0.62,mask:0.58,beam:0.62,bloom:0.4,phosphor:0.94,green:0,gamma:0.96}]
- ]}
+ ]},
  {id:"halation-scan",name:"HALATION / DARK SCAN",type:"OPTICAL",description:"Warm highlight spill, crisp diffusion and dirty grain",chain:[
   ["exposure",{brightness:0.9,contrast:1.22,saturation:0.88}],
   ["lens",{profile:1,distortion:0.006,chromatic:0.32,vignette:0.46,softness:0.035}],
