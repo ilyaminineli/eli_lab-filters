@@ -59,10 +59,22 @@ const LOOKS = [
   ["scanner-capture",{redGain:1.01,greenGain:1,blueGain:.965,exposureStops:0,sensorNoise:.012}]
  ]},
  {id:"risograph-three-plate",name:"RISOGRAPH / THREE-PLATE",type:"PRINT TRANSFER",description:"Independent CMY coverage, angled halftone screens, plate drift and paper absorption",chain:[
-  ["ink-separation",{}],
+  ["ink-separation",{blackGeneration:.28}],
   ["risograph-transfer",{printSystem:0,paperProfile:2,blackGeneration:.28,registration:.9,dotGain:.14,inkDensity:.88,screenFrequency:72,screenMode:0}],
   ["paper-surface",{paperProfile:2,strength:.64,seed:902}],
   ["scanner-capture",{redGain:1.025,greenGain:1,blueGain:.96,exposureStops:0,sensorNoise:.006}]
+ ]},
+ {id:"offset-cmyk",name:"OFFSET / FOUR-COLOUR PROCESS",type:"PRINT TRANSFER",description:"CMYK separation, four angled halftone screens, sheet-fed offset absorption and scanned stock",chain:[
+  ["ink-separation",{blackGeneration:.88}],
+  ["risograph-transfer",{printSystem:1,paperProfile:0,registration:.18,dotGain:.085,inkDensity:.96,screenFrequency:110,screenMode:0}],
+  ["paper-surface",{paperProfile:0,strength:.16,seed:1101}],
+  ["scanner-capture",{redGain:1.01,greenGain:1,blueGain:.985,exposureStops:0,sensorNoise:.002}]
+ ]},
+ {id:"stencil-duplicator",name:"STENCIL / SPOT-INK DUPLICATOR",type:"PRINT TRANSFER",description:"Stochastic stencil dots, loose registration, absorbent stock and second-generation scan",chain:[
+  ["ink-separation",{blackGeneration:.12}],
+  ["risograph-transfer",{printSystem:2,paperProfile:3,registration:1.4,dotGain:.2,inkDensity:.82,screenFrequency:48,screenMode:1}],
+  ["paper-surface",{paperProfile:3,strength:.82,seed:4802}],
+  ["scanner-capture",{redGain:1.035,greenGain:1,blueGain:.95,exposureStops:0,sensorNoise:.01}]
  ]},
  {id:"soft-dirty-negative",name:"SILVER GELATIN / MATTE COTTON",type:"MONOCHROME PRINT",description:"Panchromatic negative, fibre-based paper response and scanned surface structure",chain:[
   ["crisp-diffusion",{radius:2.4,strength:.065,clarity:.08,highlightProtect:.68}],
@@ -82,6 +94,8 @@ const LOOK_PREVIEWS={
  "arcade-crt":{kind:"crt",paper:"#080d11",ink:"#63e8ff",light:"#e1fcff",accent:"#153854"},
  "halation-scan":{kind:"halation",paper:"#100e10",ink:"#e6d7ca",light:"#ffb16d",accent:"#8d3427"},
  "xerox-dirty-paper":{kind:"xerox",paper:"#dedbd1",ink:"#161616",light:"#f2f0e8",accent:"#7d7c77"},
+ "offset-cmyk":{kind:"xerox",paper:"#e8e4d8",ink:"#252c36",light:"#f7f2e6",accent:"#b34f37"},
+ "stencil-duplicator":{kind:"xerox",paper:"#d4c9ad",ink:"#28251e",light:"#e7ddc4",accent:"#a34838"},
  "soft-dirty-negative":{kind:"soft-negative",paper:"#b9a18a",ink:"#252020",light:"#e8c5a0",accent:"#63584f"}
 };
 const PREVIEW_KINDS=["portrait","camcorder","crt","negative","instant","halation","xerox","soft-negative"];
@@ -101,8 +115,8 @@ const EFFECTS = {
  "paper-surface":{name:"Paper Fibre / Surface Tooth",family:"SURFACE",domain:"material",defaults:{paperProfile:0,strength:.4,seed:31},controls:{paperProfile:choice(["Resin-coated colour gloss","Warm fibre-based silver gelatin","Matte cotton rag","Uncoated newsprint","Warm office copier stock"]),strength:range(0,1,.01),seed:range(1,99999,1)}},
  "xerox-generation":{name:"Xerographic Generation",family:"REPROGRAPHY",domain:"material",defaults:{machineProfile:0,paperProfile:4,generations:2},controls:{machineProfile:choice(["Office copier / first generation","Office copier / second generation","Low-cost copy shop"]),paperProfile:choice(["Resin-coated colour gloss","Warm fibre-based silver gelatin","Matte cotton rag","Uncoated newsprint","Warm office copier stock"]),generations:range(1,6,1)}},
  "scanner-capture":{name:"Flatbed Scanner Capture",family:"CAPTURE",domain:"material",defaults:{redGain:1.01,greenGain:1,blueGain:.97,exposureStops:0,sensorNoise:.004},controls:{redGain:range(.8,1.2,.005),greenGain:range(.8,1.2,.005),blueGain:range(.8,1.2,.005),exposureStops:range(-2,2,.05),sensorNoise:range(0,.08,.001)}},
- "ink-separation":{name:"CMY Plate Separation",family:"REPROGRAPHY",domain:"material",defaults:{},controls:{}},
- "risograph-transfer":{name:"Risograph / Offset Ink Transfer",family:"REPROGRAPHY",domain:"material",defaults:{printSystem:0,paperProfile:2,blackGeneration:.28,registration:.85,dotGain:.14,inkDensity:.88,screenFrequency:72,screenMode:0},controls:{printSystem:choice(["Three-colour risograph","Sheet-fed offset CMYK","Stencil duplicator / rough spot ink"]),paperProfile:choice(["Resin-coated colour gloss","Warm fibre-based silver gelatin","Matte cotton rag","Uncoated newsprint","Warm office copier stock"]),blackGeneration:range(0,1,.01),registration:range(0,3,.05),dotGain:range(0,.5,.01),inkDensity:range(.2,1,.01),screenFrequency:range(24,180,1),screenMode:choice(["AM / angled halftone","FM / stochastic dots"])}},
+ "ink-separation":{name:"CMYK Plate Separation",family:"REPROGRAPHY",domain:"material",defaults:{blackGeneration:.28},controls:{blackGeneration:range(0,1,.01)}},
+ "risograph-transfer":{name:"Registered Ink / Halftone Transfer",family:"REPROGRAPHY",domain:"material",defaults:{printSystem:0,paperProfile:2,registration:.85,dotGain:.14,inkDensity:.88,screenFrequency:72,screenMode:0},controls:{printSystem:choice(["Three-colour risograph","Sheet-fed offset CMYK","Stencil duplicator / rough spot ink"]),paperProfile:choice(["Resin-coated colour gloss","Warm fibre-based silver gelatin","Matte cotton rag","Uncoated newsprint","Warm office copier stock"]),registration:range(0,3,.05),dotGain:range(0,.5,.01),inkDensity:range(.2,1,.01),screenFrequency:range(24,180,1),screenMode:choice(["AM / angled halftone","FM / stochastic dots"])}},
  exposure:{name:"Exposure / Tone",family:"PHOTO",defaults:{brightness:1,contrast:1,saturation:1},controls:{brightness:range(0.3,1.8),contrast:range(0.3,2.2),saturation:range(0,2.2)}},
  lens:{name:"Lens & Chromatic Optics",family:"OPTICS",defaults:{profile:0,distortion:0,chromatic:0,vignette:0,softness:0},controls:{profile:choice(["Neutral / modern","Vintage spherical","Anamorphic","Portrait swirl","Wide-angle / edge stretch"]),distortion:range(-0.18,0.18,0.002),chromatic:range(0,3,0.05),vignette:range(0,1),softness:range(0,1)}},
  film:{name:"Film Emulsion",family:"FILM",defaults:{stock:0,grain:0.15,grainSize:0.35,chromaGrain:0.08,halation:0,toe:0.15,shoulder:0.2,temperature:0,tint:0,fade:0,crossProcess:0},controls:{stock:choice(["Neutral negative","Daylight negative / 250D inspired","Tungsten negative / 500T inspired","Colour reversal / E-100 inspired","Portrait negative / 400H inspired","Faded consumer colour"]),grain:range(0,1),grainSize:range(0,1),chromaGrain:range(0,1),halation:range(0,1),toe:range(0,0.6),shoulder:range(0,0.7),temperature:range(-0.5,0.5),tint:range(-0.5,0.5),fade:range(0,0.7),crossProcess:range(0,1)}},
