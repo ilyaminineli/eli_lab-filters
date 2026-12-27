@@ -92,7 +92,8 @@ function validateDocument(document,sourceFingerprint,width,height){
  if(!document.source||document.source.fingerprint!==sourceFingerprint)throw new Error("History belongs to a different source image");
  if(document.source.width!==width||document.source.height!==height)throw new Error("History source dimensions do not match the loaded image");
  if(!Array.isArray(document.nodes)||!Array.isArray(document.branches)||document.nodes.length<1||document.branches.length<1)throw new TypeError("Material history is missing nodes or branches");
- const ids=new Set();
+ const ids=new Set(),sourceNodes=[];
+ const catalogue=global.ELIFiltersCatalog?.EFFECTS||null;
  for(const node of document.nodes){
   if(!node||typeof node.id!=="string"||ids.has(node.id))throw new TypeError("Material history contains an invalid or duplicate node ID");
   ids.add(node.id);
@@ -100,18 +101,29 @@ function validateDocument(document,sourceFingerprint,width,height){
    if(!Array.isArray(node.recipe)||!node.recipe.length)throw new TypeError("Artifact "+node.id+" has no recipe");
    if(!ids.has(node.parentId))throw new Error("Artifact "+node.id+" references a parent that has not appeared yet");
    if(node.sourceFingerprint!==sourceFingerprint)throw new Error("Artifact "+node.id+" belongs to another source");
-  }else if(node.kind!=="source")throw new TypeError("Unknown material-history node kind");
+   for(const step of node.recipe){
+    if(!step||typeof step.type!=="string"||!step.type)throw new TypeError("Artifact "+node.id+" contains an invalid process descriptor");
+    if(catalogue&&!own(catalogue,step.type))throw new Error("Artifact "+node.id+" uses an unavailable process type: "+step.type);
+    if(!step.parameters||typeof step.parameters!=="object"||Array.isArray(step.parameters))throw new TypeError("Artifact "+node.id+" has invalid process parameters");
+   }
+  }else if(node.kind==="source"){sourceNodes.push(node);if(node.parentId!==null)throw new Error("Source node must not have a parent");}
+  else throw new TypeError("Unknown material-history node kind");
  }
+ if(sourceNodes.length!==1||sourceNodes[0].id!=="source"||sourceNodes[0].sourceFingerprint!==sourceFingerprint)throw new Error("Material history must contain exactly one matching source root");
  const branchIds=new Set();
  for(const branch of document.branches){
   if(!branch||typeof branch.id!=="string"||branchIds.has(branch.id))throw new TypeError("Invalid or duplicate branch ID");
   branchIds.add(branch.id);
   if(!ids.has(branch.rootNodeId)||!ids.has(branch.headNodeId))throw new Error("Branch "+branch.id+" references a missing node");
  }
+ for(const node of document.nodes)if(node.kind==="artifact"&&!branchIds.has(node.branchId))throw new Error("Artifact "+node.id+" references an unknown branch");
  if(!ids.has(document.activeNodeId)||!branchIds.has(document.activeBranchId))throw new Error("Active material-history selection is invalid");
  const copy=clone(document);
- // Walk all parent pointers so imported cycles and unreachable links cannot poison replay.
+ // Walk all parent pointers and branch roots so cycles or invalid forks cannot poison replay.
  for(const node of copy.nodes)if(node.kind==="artifact")getLineage(copy,node.id);
+ for(const branch of copy.branches){
+  if(!getLineage(copy,branch.headNodeId).some(node=>node.id===branch.rootNodeId))throw new Error("Branch "+branch.id+" head is not descended from its root");
+ }
  return copy;
 }
 function serializeHistory(history){
