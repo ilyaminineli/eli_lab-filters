@@ -320,8 +320,8 @@ function processSpotInkTransfer(input,p,seed,workflow){
  if(input.representation!=="ink-coverage"||input.alphaChannel!==input.channels-1||input.channels<2)throw new TypeError(workflow+" transfer requires named ink-coverage masters");
  const plates=input.channels-1,meta=input.metadata?.plates||[],paper=resolvePaper(p),w=input.width,h=input.height,src=input.data;
  const output=createOutputLike(input,workflow+" / "+input.name,"paper-reflectance","relative-reflectance"),d=output.data,rng=seeded(seed);
- const frequency=Math.max(.005,Math.min(.5,Number(p.screenFrequency??72)/1000)),mode=p.screenMode==="fm"||p.screenMode===1?1:0;
- const registration=Math.max(0,Number(p.registration??.5)),angleBase=Number(p.screenAngle??15)*Math.PI/180;
+ const frequency=Math.max(.005,Math.min(.5,Number(p.screenFrequency??72)/1000)),mode=workflow==="stencil"?1:workflow==="offset"?0:(p.screenMode==="fm"||p.screenMode===1?1:0);
+ const registration=Math.max(0,Number(p.registration??.5)),angleBase=Number(p.screenAngle??15)*Math.PI/180,trap=clamp(p.trapEfficiency??(workflow==="offset"?.94:workflow==="risograph"?.84:.76));
  const noises=mode?Array.from({length:plates},(_,i)=>makeNoiseGrid(Math.max(8,Math.ceil(w/2)),Math.max(8,Math.ceil(h/2)),seeded(seed+i*3571+19))):null;
  const offsets=Array.from({length:plates},(_,i)=>workflow==="offset"?[Math.sin(i*2.399)*registration*.08,Math.cos(i*2.399)*registration*.08]:workflow==="stencil"?[Math.sin(i*2.399)*registration*.8,Math.cos(i*2.399)*registration*.8]:[Math.sin(i*2.399)*registration*.45,Math.cos(i*2.399)*registration*.45]);
  const masks=[];
@@ -339,9 +339,12 @@ function processSpotInkTransfer(input,p,seed,workflow){
   const o=pixel*4;
   for(let c=0;c<3;c++){
    let reflectance=paper.whitePoint[c];
+   let overlap=0;
    for(let plate=0;plate<plates;plate++){
-    const colour=inkColours[plate]||[0,0,0],absorb=1-clamp(Number(colour[c]??0)),deposit=clamp(masks[plate][pixel]*Number(p.inkDensity??.9));
+    const raw=clamp(masks[plate][pixel]),deposit=clamp(raw*(1-(1-trap)*overlap)*Number(p.inkDensity??.9));
+    const colour=inkColours[plate]||[0,0,0],absorb=1-clamp(Number(colour[c]??0));
     reflectance*=Math.max(.001,1-deposit*absorb*(paper.inkAbsorption?.[c]??1));
+    overlap=1-(1-overlap)*(1-raw);
    }
    d[o+c]=clamp(reflectance*(1+(rng()-.5)*paper.fiberStrength*.06));
   }
