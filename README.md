@@ -78,6 +78,8 @@ Preset cards render thumbnails through the actual process chain at thumbnail res
 
 The print transfer uses rotated screen coordinates per plate, independent registration offsets, a circular AM dot cell with antialiased edges and a seeded spatial FM threshold field. Overprint transfer efficiency and compensation are separate controls. Paper profiles provide ink absorption, lateral spread and subsurface-scatter coefficients; these remain art-directed approximations pending measured paper/ink references.
 
+The app now includes a separate **PHYSICAL PRINT CALIBRATION** workspace. Export the CAL-01 target at native size, print at 100% without driver corrections, load a scan, mark its four fiducials in clockwise order, and measure 15 colour/neutral/detail patches plus a slanted-edge 10–90% transition width. The JSON report records scan and process provenance, registration, scanner-space patch deltas, paper-white channel gain, neutral bias, substrate-relative black optical density and patch RMSE. These measurements are advisory and do not silently mutate material profiles. See `docs/PRINT_REFERENCE_CALIBRATION.md` for the capture protocol and limits.
+
 ## Material microscope
 
 The microscope exposes the original input and each real intermediate stage. Interactive previews are bounded snapshots, while the reported numeric statistics are computed from full-resolution data. It reports:
