@@ -40,6 +40,8 @@ function createChart(canvas){
    for(let xx=0;xx<pw;xx++){ctx.fillStyle=xx%8<4?"#000":"#fff";ctx.fillRect(x+xx,y,1,ph);}
   }else if(patch.kind==="slanted-edge"){
    ctx.fillStyle="#fff";ctx.fillRect(x,y,pw,ph);ctx.fillStyle="#000";ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+pw*.52,y);ctx.lineTo(x+pw*.48,y+ph);ctx.lineTo(x,y+ph);ctx.closePath();ctx.fill();
+  }else if(patch.kind==="slanted-edge"){
+   ctx.fillStyle="#fff";ctx.fillRect(x,y,pw,ph);ctx.fillStyle="#000";ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+pw*.52,y);ctx.lineTo(x+pw*.48,y+ph);ctx.lineTo(x,y+ph);ctx.closePath();ctx.fill();
   }else{ctx.fillStyle="rgb("+patch.rgb.join(",")+")";ctx.fillRect(x,y,pw,ph);}
   ctx.strokeStyle="#777";ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,pw-1,ph-1);
   ctx.fillStyle="#111";ctx.font="13px monospace";ctx.fillText(patch.id.toUpperCase(),x+8,y+19);
