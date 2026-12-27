@@ -112,6 +112,7 @@ function buildLookDocument(name,lookChain,preview){
  return {
   format:"ELI_LOOK",formatVersion:1,
   source:{application:"ELI LAB FILTERS",contract:"henkei-render-effect-descriptor"},
+  capabilities:{supportedInHenkei:["halation","bloom","lightLeak","gate","film"],unsupportedInHenkei:["exposure","lens","sensor","tape","crt","print","osd","diffusion","grime","xerox"]},
   id:String(name||"custom-look").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),
   name:String(name||"CUSTOM LOOK"),
   preview:clone(preview||{version:1,kind:"portrait",palette:{paper:"#777777",ink:"#151515",light:"#dddddd",accent:"#454545"},seed:1}),
@@ -130,7 +131,7 @@ function downloadJSON(filename,value){
 $("#exportLook").onclick=()=>{
  if(!chain.length){status("NOTHING TO EXPORT");return;}
  const exported=buildLookDocument("CUSTOM LOOK",chain,{version:1,kind:"portrait",palette:{paper:"#756c62",ink:"#181716",light:"#ded3c3",accent:"#4b4c48"},seed:1});
- downloadJSON("eli-look.json",exported);status("LOOK EXPORTED / ELI_LOOK 1");
+ downloadJSON("eli-look.json",exported);status("LOOK EXPORTED / ELI_LOOK 1 · CAPABILITIES DECLARED");
 };
 $("#importLook").onchange=e=>{
  const file=e.target.files?.[0];if(!file)return;
