@@ -13,3 +13,16 @@
 .import-look-button{display:inline-flex;align-items:center;position:relative;cursor:pointer}
 .import-look-button input{display:none}
 @media(max-width:700px){.look-card{grid-template-columns:58px minmax(0,1fr);min-height:64px;padding:6px}.look-preview{width:58px;height:48px}}
+
+.microscope-panel{margin-top:12px;min-width:0}
+.microscope-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:8px;padding:10px}
+.microscope-row{display:grid;grid-template-columns:112px minmax(0,1fr) auto;align-items:center;gap:9px;border:1px solid var(--line);background:rgba(255,255,255,.018);padding:7px;min-width:0}
+.microscope-thumb{display:block;width:112px;height:68px;object-fit:cover;background:#111;border:1px solid var(--line)}
+.microscope-info{display:flex;flex-direction:column;gap:4px;min-width:0}
+.microscope-info strong{font:700 8px/1.35 var(--mono);letter-spacing:.05em;overflow-wrap:anywhere}
+.microscope-info small{font:8px/1.45 var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.microscope-representation{font:8px/1.3 var(--mono);color:var(--accent)}
+.microscope-transition{opacity:.72}
+.microscope-validity{font:7px var(--mono);color:#a6c99b;writing-mode:vertical-rl}
+.microscope-invalid .microscope-validity{color:#dc8378}
+@media(max-width:720px){.microscope-rows{grid-template-columns:1fr}.microscope-row{grid-template-columns:88px minmax(0,1fr) auto}.microscope-thumb{width:88px;height:58px}}
