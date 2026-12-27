@@ -9,24 +9,34 @@ A local-first, browser-native analog imaging laboratory. Open `index.html` direc
 
 ## M2 physical media profiles
 Profile libraries are separate from processing code:
-- **Film stocks:** neutral negative, daylight-negative-inspired, tungsten-negative-inspired, colour-reversal-inspired, portrait-negative-inspired and faded consumer colour. Profiles modify shadow/midtone/highlight crossover, contrast, saturation, grain response and halation contribution.
-- **Lens profiles:** neutral modern, vintage spherical, anamorphic, portrait swirl and wide-angle edge stretch. Profiles contribute lens distortion, radial chromatic displacement, coma-like edge displacement, vignetting and horizontal streak flare.
-- **Video standards:** NTSC VHS, PAL VHS and S-VHS/Y-C. Tape processing now includes luma/chroma separation, low-bandwidth chroma filtering, chroma delay/bleed, phase error, line-dependent time-base instability, tracking, dropouts and head switching.
-- **CRT profiles:** consumer television, studio monitor and arcade cabinet; each combines curvature, bloom, scanline, phosphor and gamma characteristics. Aperture-grille, shadow-mask and slot-mask patterns are selectable.
+- **Film stocks:** neutral negative, daylight-negative-inspired, tungsten-negative-inspired, colour-reversal-inspired, portrait-negative-inspired and faded consumer colour.
+- **Lens profiles:** neutral modern, vintage spherical, anamorphic, portrait swirl and wide-angle edge stretch.
+- **Video standards:** NTSC VHS, PAL VHS and S-VHS/Y-C; the tape pass models simplified Y/C separation, bandwidth limits, chroma delay/bleed, phase error, line jitter, dropouts, tracking and head switching.
+- **CRT profiles:** consumer television, studio monitor and arcade cabinet; aperture-grille, shadow-mask and slot-mask patterns.
 
-These are artistic, profile-driven approximations rather than calibrated emulations of named commercial film stocks, lenses, tape decks or CRT models.
+## M2.5 optical and surface emulation
+Four dedicated stages make the reference-driven optical finish independently adjustable:
+- **Highlight Halation:** extracts high-luminance regions, applies a soft highlight knee and composites three warm, multi-radius scattering layers. Film-stock halation can also invoke the same model at a restrained level.
+- **Crisp Optical Diffusion:** blends a small-radius blurred image with retained high-frequency detail. Highlight protection prevents the entire image from becoming uniformly soft.
+- **Surface Grime / Emulsion Dirt:** deterministic fine noise, low-frequency paper/fog mottling, dust, fibres, scratches, smudges and edge wear.
+- **Photocopy / Toner Contours:** monochrome toner response with adjustable threshold, posterisation, edge ink, halftone, paper tone and ink density.
+
+Three looks demonstrate the combinations: **HALATION / DARK SCAN**, **XEROX / DIRTY PAPER** and **SOFT / DIRTY NEGATIVE**. These are independent chain stages, not baked-in overlays.
 
 ## Effect families
 - Photo: exposure / tone.
-- Optics: profile-driven lens remap, chromatic aberration, vignette, softness, highlight diffusion and light leaks.
-- Film: stock response, toe/shoulder, colour crossover, grain, halation, gate weave, dust and scratches.
-- Tape/video: simplified composite Y/C model, bandwidth limits, phase error, line jitter, dropouts, tracking and head switching.
+- Optics: lens remap, chromatic aberration, highlight halation, crisp diffusion, bloom and light leaks.
+- Film: stock response, toe/shoulder, colour crossover, grain, gate weave, dust and scratches.
+- Tape/video: simplified composite Y/C model, bandwidth, phase error, line jitter, dropouts and tracking.
 - Display: CRT geometry, phosphor masks, scanlines, beam and bloom.
-- Print: paper tint, dot gain, ink density and edge darkening.
+- Surface: fine noise, mottling, dust, fibres, smudges, scratches and edge wear.
+- Print: paper response, photocopy contours, halftone, toner density and edge darkening.
 - Overlay: camcorder OSD.
 
-## Browser runtime
+## Processing and limits
 Canvas 2D is the baseline renderer. The original source remains unchanged. Every stage reads the previous pass and writes to an independent ping-pong buffer; full-resolution PNG export uses source dimensions. Stochastic stages use reproducible seeds.
+
+The profile values are artistic approximations, not calibrated simulations of specific commercial media. Canvas 2D Gaussian blur and pixel passes are expensive at very large resolutions; the halation mask is downsampled before multi-radius scattering, but browser performance still needs benchmarking.
 
 ## Roadmap
 - **M3 — Temporal media:** frame clock, frame-to-frame film gate movement, tape time-base drift, dropout persistence, interlaced fields and CRT phosphor persistence.
