@@ -54,6 +54,7 @@ Canvas 2D is the baseline renderer. The original source remains unchanged. Every
 The profile values are artistic approximations, not calibrated simulations of specific commercial media. Canvas 2D Gaussian blur and pixel passes are expensive at very large resolutions; the halation mask is downsampled before multi-radius scattering, but browser performance still needs benchmarking.
 
 ## Roadmap
+- **M2.6 — Physical material graph:** typed float fields, explicit representation transitions, sensitometric film development, paper exposure, surface microstructure, xerographic generations and scanner capture. Acceptance requires deterministic process evaluation, strict input/output representation validation and finite-value diagnostics at every stage. Keep this graph separate from the legacy effect stack until its authoring workflow is ready.
 - **M3 — Temporal media:** frame clock, frame-to-frame film gate movement, tape time-base drift, dropout persistence, interlaced fields and CRT phosphor persistence.
 - **M4 — Authoring:** effect groups, masks, keyable parameters, preset import/export and advanced scene compositing.
 - **M5 — Motion:** video source, temporal simulation and browser-side export.
