@@ -81,6 +81,23 @@ test("luma-alpha conversion writes grayscale RGB and preserves alpha",()=>{
  assert.equal(pixel[3],128);
 });
 
+
+test("renders negative density and ink coverage through representation-aware transfer",()=>{
+ writes.length=0;
+ const negative=api.createField("negative",1,1,4,{representation:"negative-density"});
+ negative.data.set([.3,.3,.3,1]);
+ api.fieldToCanvas(negative);
+ const negativePixel=Array.from(writes.at(-1).data);
+ const coverage=api.createField("coverage",1,1,1,{representation:"ink-coverage"});
+ coverage.data[0]=.25;
+ api.fieldToCanvas(coverage);
+ const coveragePixel=Array.from(writes.at(-1).data);
+ assert.ok(negativePixel[0]>150&&negativePixel[0]<220);
+ assert.ok(coveragePixel[0]>210);
+ assert.equal(coveragePixel[0],coveragePixel[1]);
+ assert.equal(coveragePixel[1],coveragePixel[2]);
+});
+
 test("sRGB transfer functions round-trip representative values",()=>{
  for(const value of [0,.01,.18,.5,1]){
   assert.ok(Math.abs(api.linearToSrgb(api.srgbToLinear(value))-value)<1e-9);
