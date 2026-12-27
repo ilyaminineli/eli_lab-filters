@@ -18,4 +18,4 @@ jobs:
         with:
           node-version: 22
       - name: Test typed material fields
-        run: node --test tests/material-fields.test.mjs
+        run: node --test tests/*.test.mjs
