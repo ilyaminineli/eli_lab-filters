@@ -322,7 +322,7 @@ function renderInspector(){
 function addEffect(type){chain.push({id:uid(),type,params:clone(EFFECTS[type].defaults),enabled:true});selected=chain.at(-1).id;renderStack();renderInspector();render();}
 $("#addEffect").onclick=()=>{$("#effectChoices").innerHTML=Object.entries(EFFECTS).map(([type,s])=>'<button type="button" data-add="'+type+'"><b>'+s.name+'</b><small>'+s.family+'</small></button>').join("");$("#effectChoices").querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{$("#effectDialog").close();addEffect(b.dataset.add);});$("#effectDialog").showModal();};
 async function decodeImportedImage(file){
- if(!file||!file.type.startsWith("image/"))throw new TypeError("Choose a supported raster image file");
+ if(!file||(file.type&&!file.type.startsWith("image/")))throw new TypeError("Choose a supported raster image file");
  if(typeof createImageBitmap==="function"){
   try{return await createImageBitmap(file,{imageOrientation:"from-image"});}
   catch(firstError){
