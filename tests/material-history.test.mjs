@@ -1,0 +1,135 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const window={};
+const document={
+ createElement(){
+  return {
+   width:0,height:0,
+   getContext(){
+    return {
+     drawImage(source){this.source=source;},
+     getImageData(x,y,width,height){
+      const data=new Uint8ClampedArray(width*height*4);
+      for(let i=0;i<data.length;i+=4){data[i]=(i/4)%251;data[i+1]=73;data[i+2]=129;data[i+3]=255;}
+      return {data};
+     }
+    };
+   }
+  };
+ }
+};
+vm.runInNewContext(readFileSync(new URL("../src/material-history.js",import.meta.url),"utf8"),{
+ window,document,JSON,Math,Number,Object,Array,Set,String,TypeError,RangeError,Error
+});
+const H=window.ELIFiltersMaterialHistory;
+const source={fingerprint:"sampled-fnv1a-v1:abc12345",name:"Eikyotan source",width:640,height:480};
+const recipe=(type,seed=null)=>[{id:"node-"+type,type,version:1,domain:"material",enabled:true,seed,parameters:{strength:.4}}];
+
+test("creates a source root and main branch without storing pixel data",()=>{
+ const history=H.createHistory(source);
+ assert.equal(history.format,"ELI_MATERIAL_HISTORY");
+ assert.equal(history.formatVersion,1);
+ assert.equal(history.activeNodeId,"source");
+ assert.equal(history.nodes.length,1);
+ assert.equal(history.nodes[0].sourceFingerprint,source.fingerprint);
+ assert.equal(history.branches[0].headNodeId,"source");
+ assert.equal(JSON.stringify(history).includes("Uint8Array"),false);
+});
+
+test("appends immutable recipe descriptors and returns ordered lineage",()=>{
+ const history=H.createHistory(source);
+ const node=H.appendArtifact(history,{
+  label:"Negative development",recipe:recipe("film-develop"),
+  engineSeed:314,outputRepresentation:"negative-density",
+  diagnostics:[{type:"film-develop",valid:true,stats:{nonFiniteValues:0}}]
+ });
+ assert.equal(node.id,"artifact-00001");
+ assert.equal(node.parentId,"source");
+ assert.equal(node.engineSeed,314);
+ assert.equal(node.recipe[0].seed,null);
+ assert.equal(node.recipeHash.length,8);
+ assert.deepEqual(Array.from(H.getLineage(history,node.id),item=>item.id),["source",node.id]);
+ assert.equal(H.getNode(history,node.id).diagnostics[0].stats.nonFiniteValues,0);
+});
+
+test("branches preserve prior history and do not rewrite the original generation",()=>{
+ const history=H.createHistory(source);
+ const first=H.appendArtifact(history,{label:"First print",recipe:recipe("digital-to-paper",13)});
+ const second=H.appendArtifact(history,{label:"First scan",recipe:recipe("scanner-capture",27)});
+ const originalHead=history.branches[0].headNodeId;
+ const branch=H.createBranch(history,first.id,"Matte-paper variation");
+ assert.equal(branch.rootNodeId,first.id);
+ assert.equal(history.activeNodeId,first.id);
+ const variation=H.appendArtifact(history,{label:"Matte reprint",recipe:recipe("silver-gelatin-print",null)});
+ assert.equal(variation.parentId,first.id);
+ assert.equal(variation.branchId,branch.id);
+ assert.equal(history.branches[0].headNodeId,originalHead);
+ assert.equal(history.branches[1].headNodeId,variation.id);
+ assert.deepEqual(Array.from(H.getLineage(history,variation.id),item=>item.id),["source",first.id,variation.id]);
+ assert.deepEqual(Array.from(H.getLineage(history,second.id),item=>item.id),["source",first.id,second.id]);
+});
+
+test("prevents appending onto a non-head historical artifact without forking",()=>{
+ const history=H.createHistory(source);
+ const first=H.appendArtifact(history,{label:"Generation 1",recipe:recipe("xerox-generation")});
+ H.appendArtifact(history,{label:"Generation 2",recipe:recipe("xerox-generation")});
+ history.activeNodeId=first.id;
+ assert.throws(()=>H.appendArtifact(history,{label:"Bad append",recipe:recipe("scanner-capture")}),/Branch from this historical node/);
+});
+
+test("validates source identity and dimensions before importing provenance",()=>{
+ const history=H.createHistory(source);
+ const document=H.serializeHistory(history);
+ assert.equal(H.validateDocument(document,source.fingerprint,640,480).source.name,source.name);
+ assert.throws(()=>H.validateDocument(document,"different-fingerprint",640,480),/different source image/);
+ assert.throws(()=>H.validateDocument(document,source.fingerprint,1280,720),/dimensions do not match/);
+});
+
+test("rejects duplicate IDs, broken parents and cyclic imported histories",()=>{
+ const history=H.createHistory(source);
+ const duplicate=H.serializeHistory(history);
+ duplicate.nodes.push({...duplicate.nodes[0]});
+ assert.throws(()=>H.validateDocument(duplicate,source.fingerprint,640,480),/duplicate node ID/);
+ const broken=H.serializeHistory(history);
+ broken.nodes.push({id:"artifact-x",kind:"artifact",parentId:"missing",branchId:"branch-0001",sourceFingerprint:source.fingerprint,recipe:recipe("film-develop")});
+ assert.throws(()=>H.validateDocument(broken,source.fingerprint,640,480),/parent that has not appeared/);
+ const cyclic=H.serializeHistory(history);
+ cyclic.nodes.push({id:"artifact-a",kind:"artifact",parentId:"artifact-b",branchId:"branch-0001",sourceFingerprint:source.fingerprint,recipe:recipe("film-develop")});
+ cyclic.nodes.push({id:"artifact-b",kind:"artifact",parentId:"artifact-a",branchId:"branch-0001",sourceFingerprint:source.fingerprint,recipe:recipe("film-develop")});
+ assert.throws(()=>H.validateDocument(cyclic,source.fingerprint,640,480),/parent that has not appeared/);
+});
+
+test("history export preserves lineage, branch heads and recipe hashes",()=>{
+ const history=H.createHistory(source);
+ const first=H.appendArtifact(history,{label:"Negative",recipe:recipe("film-develop",7)});
+ H.createBranch(history,first.id,"Xerox study");
+ H.appendArtifact(history,{label:"Copy generation 1",recipe:recipe("xerox-generation",19)});
+ const exported=H.serializeHistory(history);
+ const imported=H.validateDocument(JSON.parse(JSON.stringify(exported)),source.fingerprint,640,480);
+ assert.equal(imported.nodes.length,3);
+ assert.equal(imported.branches.length,2);
+ assert.equal(imported.activeNodeId,"artifact-00002");
+ assert.equal(imported.nodes[1].recipeHash,exported.nodes[1].recipeHash);
+ assert.deepEqual(Array.from(H.getLineage(imported,imported.activeNodeId),node=>node.id),["source","artifact-00001","artifact-00002"]);
+});
+
+test("reports children and branch ownership for genealogy navigation",()=>{
+ const history=H.createHistory(source);
+ const first=H.appendArtifact(history,{label:"Print",recipe:recipe("digital-to-paper")});
+ const branch=H.createBranch(history,first.id,"Scan variant");
+ const copy=H.appendArtifact(history,{label:"Scan",recipe:recipe("scanner-capture")});
+ assert.equal(H.getChildren(history,first.id).length,1);
+ assert.equal(H.getChildren(history,first.id)[0].id,copy.id);
+ assert.equal(H.getBranchForNode(history,copy.id).name,branch.name);
+});
+
+test("fingerprints are reproducible and include original dimensions",()=>{
+ const canvas={width:640,height:480,getContext(){return {drawImage(){},getImageData(){return {data:new Uint8ClampedArray(96*96*4).fill(127)}};}}};
+ const first=H.fingerprintCanvas(canvas),second=H.fingerprintCanvas(canvas);
+ assert.equal(first,second);
+ assert.match(first,/^sampled-fnv1a-v1:/);
+ assert.notEqual(H.fingerprintCanvas({...canvas,width:641}),first);
+});
