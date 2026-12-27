@@ -28,7 +28,8 @@ function linearToSrgb(value){
 function createField(name,width,height,channels=4,metadata={}){
  validateDimensions(width,height);
  if(!Number.isInteger(channels)||channels<1||channels>4)throw new RangeError("Material fields support one to four channels");
- const channelNames=metadata.channelNames||(["r","g","b","a"].slice(0,channels));
+ const defaultNames=channels===1?["luma"]:channels===2?["luma","alpha"]:channels===3?["red","green","blue"]:["red","green","blue","alpha"];
+ const channelNames=metadata.channelNames||defaultNames;
  if(!Array.isArray(channelNames)||channelNames.length!==channels||channelNames.some(value=>typeof value!=="string"||!value))throw new TypeError("Material field channel names must match its channel count");
  const range=metadata.range||{min:0,max:1};
  if(!Number.isFinite(range.min)||!Number.isFinite(range.max)||range.min>range.max)throw new RangeError("Material field range must contain finite ordered bounds");
