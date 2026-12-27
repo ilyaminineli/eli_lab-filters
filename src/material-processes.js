@@ -1,0 +1,290 @@
+(function(global){
+const F=window.ELIFiltersMaterialFields;
+const P=window.ELIFiltersMaterialProfiles;
+const {clamp,seeded}=window.ELIFiltersUtils;
+const PROCESS_DEFS={
+ "optical-halation":{version:1,domain:"raster-field",input:"linear-radiance",output:"linear-radiance",name:"Image-derived optical halation"},
+ "crisp-diffusion":{version:1,domain:"raster-field",input:"linear-radiance",output:"linear-radiance",name:"Highlight-dependent diffusion"},
+ "film-develop":{version:1,domain:"raster-field",input:"linear-radiance",output:"negative-density",name:"Photochemical film development"},
+ "silver-gelatin-print":{version:1,domain:"raster-field",input:"negative-density",output:"paper-reflectance",name:"Negative-to-paper exposure"},
+ "paper-surface":{version:1,domain:"raster-field",input:"paper-reflectance",output:"paper-reflectance",name:"Paper fibre and tooth"},
+ "xerox-generation":{version:1,domain:"raster-field",input:"paper-reflectance",output:"paper-reflectance",name:"Electrophotographic copy generation"},
+ "scanner-capture":{version:1,domain:"raster-field",input:"paper-reflectance",output:"linear-radiance",name:"Flatbed scanner capture"}
+};
+function smoothstep(a,b,x){const t=clamp((x-a)/(b-a));return t*t*(3-2*t);}
+function makeNoiseGrid(width,height,rng){
+ const data=new Float32Array(width*height);for(let i=0;i<data.length;i++)data[i]=rng()*2-1;
+ return {width,height,data};
+}
+function noiseAt(grid,x,y,width,height){
+ const gx=clamp(x/Math.max(1,width-1))* (grid.width-1),gy=clamp(y/Math.max(1,height-1))*(grid.height-1);
+ const x0=Math.floor(gx),y0=Math.floor(gy),x1=Math.min(grid.width-1,x0+1),y1=Math.min(grid.height-1,y0+1),fx=gx-x0,fy=gy-y0;
+ const a=grid.data[y0*grid.width+x0]*(1-fx)+grid.data[y0*grid.width+x1]*fx;
+ const b=grid.data[y1*grid.width+x0]*(1-fx)+grid.data[y1*grid.width+x1]*fx;
+ return a*(1-fy)+b*fy;
+}
+function gaussianKernel(sigma){
+ const radius=Math.max(1,Math.min(32,Math.ceil(sigma*2.5))),weights=new Float32Array(radius*2+1);
+ let sum=0;for(let i=-radius;i<=radius;i++){const v=Math.exp(-(i*i)/(2*sigma*sigma));weights[i+radius]=v;sum+=v;}
+ for(let i=0;i<weights.length;i++)weights[i]/=sum;
+ return {radius,weights};
+}
+function gaussianBlur(data,width,height,channels,sigma){
+ if(sigma<.25)return data.slice();
+ const {radius,weights}=gaussianKernel(sigma),temp=new Float32Array(data.length),out=new Float32Array(data.length);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)for(let c=0;c<channels;c++){
+  let sum=0;for(let k=-radius;k<=radius;k++){const xx=Math.max(0,Math.min(width-1,x+k));sum+=data[(y*width+xx)*channels+c]*weights[k+radius];}
+  temp[(y*width+x)*channels+c]=sum;
+ }
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)for(let c=0;c<channels;c++){
+  let sum=0;for(let k=-radius;k<=radius;k++){const yy=Math.max(0,Math.min(height-1,y+k));sum+=temp[(yy*width+x)*channels+c]*weights[k+radius];}
+  out[(y*width+x)*channels+c]=sum;
+ }
+ return out;
+}
+function downsampleRGB(field,maxSide=448){
+ const scale=Math.min(1,maxSide/Math.max(field.width,field.height)),width=Math.max(1,Math.round(field.width*scale)),height=Math.max(1,Math.round(field.height*scale));
+ const data=new Float32Array(width*height*3),src=field.data;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const sx=Math.min(field.width-1,Math.floor((x+.5)*field.width/width)),sy=Math.min(field.height-1,Math.floor((y+.5)*field.height/height));
+  const si=(sy*field.width+sx)*field.channels,di=(y*width+x)*3;
+  data[di]=src[si];data[di+1]=src[si+1];data[di+2]=src[si+2];
+ }
+ return {width,height,scale,data};
+}
+function samplePlane(data,width,height,channels,x,y,channel){
+ x=clamp(x,0,width-1);y=clamp(y,0,height-1);
+ const x0=Math.floor(x),y0=Math.floor(y),x1=Math.min(width-1,x0+1),y1=Math.min(height-1,y0+1),fx=x-x0,fy=y-y0;
+ const a=data[(y0*width+x0)*channels+channel]*(1-fx)+data[(y0*width+x1)*channels+channel]*fx;
+ const b=data[(y1*width+x0)*channels+channel]*(1-fx)+data[(y1*width+x1)*channels+channel]*fx;
+ return a*(1-fy)+b*fy;
+}
+function createOutputLike(input,name,representation,units,range={min:0,max:1}){
+ return F.createField(name,input.width,input.height,4,{
+  representation,units,channelNames:["red","green","blue","alpha"],range,alphaChannel:3
+ });
+}
+function processHalation(input,p,seed){
+ if(input.representation!=="linear-radiance")throw new TypeError("Optical halation requires linear-radiance");
+ const reduced=downsampleRGB(input),profile=P.OPTICAL_MATERIALS.find(x=>x.id===p.opticalProfile)||P.OPTICAL_MATERIALS[0];
+ const threshold=Math.max(0,Number(p.threshold??.72)),strength=clamp(p.strength??.35),radius=Math.max(.25,Number(p.radius??14))*reduced.scale;
+ const highlight=new Float32Array(reduced.data.length);
+ for(let i=0;i<reduced.data.length;i+=3){
+  const lum=.2126*reduced.data[i]+.7152*reduced.data[i+1]+.0722*reduced.data[i+2];
+  const gate=smoothstep(threshold,Math.max(threshold+.02,threshold+.28),lum);
+  const excess=Math.pow(gate,1.18);
+  highlight[i]=reduced.data[i]*excess;highlight[i+1]=reduced.data[i+1]*excess;highlight[i+2]=reduced.data[i+2]*excess;
+ }
+ const layers=[];
+ for(let layer=0;layer<3;layer++){
+  const sigma=Math.max(.35,radius*profile.halationScale[layer]);
+  layers.push(gaussianBlur(highlight,reduced.width,reduced.height,3,sigma));
+ }
+ const output=createOutputLike(input,"halation / "+input.name,"linear-radiance","relative-light",{min:0,max:4}),d=output.data,src=input.data;
+ const weights=profile.halationWeight,spectral=profile.spectralSpread;
+ for(let y=0;y<input.height;y++)for(let x=0;x<input.width;x++){
+  const i=(y*input.width+x)*4;
+  const rx=(x+.5)*reduced.width/input.width-.5,ry=(y+.5)*reduced.height/input.height-.5;
+  for(let c=0;c<3;c++){
+   let scatter=0;
+   for(let layer=0;layer<3;layer++)scatter+=samplePlane(layers[layer],reduced.width,reduced.height,3,rx,ry,c)*weights[layer];
+   const spectralGain=c===0?1:c===1?spectral[1]:spectral[2];
+   d[i+c]=Math.max(0,src[i+c]+scatter*strength*spectralGain);
+  }
+  d[i+3]=src[i+3];
+ }
+ output.metadata={operator:"multi-scale-highlight-scatter",profile:profile.id,seed,workingScale:reduced.scale};
+ return output;
+}
+function processDiffusion(input,p,seed){
+ if(input.representation!=="linear-radiance")throw new TypeError("Optical diffusion requires linear-radiance");
+ const reduced=downsampleRGB(input),radius=Math.max(.25,Number(p.radius??2.2))*reduced.scale;
+ const blurred=gaussianBlur(reduced.data,reduced.width,reduced.height,3,radius);
+ const strength=clamp(p.strength??.16),clarity=clamp(p.clarity??.08),protect=clamp(p.highlightProtect??.4),threshold=Number(p.highlightThreshold??.72);
+ const output=createOutputLike(input,"diffusion / "+input.name,"linear-radiance","relative-light",{min:0,max:4}),src=input.data,d=output.data;
+ for(let y=0;y<input.height;y++)for(let x=0;x<input.width;x++){
+  const i=(y*input.width+x)*4,rx=(x+.5)*reduced.width/input.width-.5,ry=(y+.5)*reduced.height/input.height-.5;
+  const l=.2126*src[i]+.7152*src[i+1]+.0722*src[i+2],highlight=smoothstep(threshold,threshold+.55,l);
+  const blurWeight=strength*(1-protect*highlight),detailWeight=clarity*(1-.35*highlight);
+  for(let c=0;c<3;c++){
+   const soft=samplePlane(blurred,reduced.width,reduced.height,3,rx,ry,c);
+   d[i+c]=Math.max(0,src[i+c]+(soft-src[i+c])*blurWeight+(src[i+c]-soft)*detailWeight);
+  }
+  d[i+3]=src[i+3];
+ }
+ output.metadata={operator:"highlight-dependent-diffusion",seed,workingScale:reduced.scale};
+ return output;
+}
+function resolveFilm(p){
+ const profile=P.FILM_MATERIALS.find(x=>x.id===p.filmProfile)||P.FILM_MATERIALS[0];
+ return profile;
+}
+function processFilmDevelop(input,p,seed){
+ if(input.representation!=="linear-radiance")throw new TypeError("Film development requires linear-radiance");
+ const profile=resolveFilm(p),stops=Number(p.exposureStops??0),exposure=Math.pow(2,Math.max(-6,Math.min(6,stops)));
+ const output=createOutputLike(input,"negative-density / "+profile.id,"negative-density","optical-density",{min:0,max:2.5}),src=input.data,d=output.data,w=input.width,h=input.height;
+ const rng=seeded(seed),cell=Math.max(1,Math.round(profile.grainScale*Math.max(w,h)/1700)),gw=Math.ceil(w/cell),gh=Math.ceil(h/cell);
+ const grids=Array.from({length:3},(_,c)=>makeNoiseGrid(gw,gh,seeded(seed+101+c*211)));
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4;
+  const sceneLuma=.2126*src[i]+.7152*src[i+1]+.0722*src[i+2];
+  for(let c=0;c<3;c++){
+   const e=Math.max(0,src[i+c]*exposure*profile.sensitivity[c]);
+   const ratio=e/(e+profile.midExposure),response=Math.pow(clamp(ratio),profile.gamma[c]);
+   const toeLift=profile.toe*(1-response)*(1-response)*.12;
+   const shoulderCompression=profile.shoulder*response*response*.08;
+   const grainBand=.32+.68*4*response*(1-response);
+   const coarse=noiseAt(grids[c],x,y,w,h)*profile.grainRms*grainBand;
+   const fine=(rng()-.5)*profile.grainRms*.22*grainBand;
+   d[i+c]=Math.max(0,profile.baseFog[c]+profile.maxDensity[c]*response+toeLift-shoulderCompression+coarse+fine);
+  }
+  d[i+3]=src[i+3];
+ }
+ output.metadata={operator:"sensitometric-negative-development",profile:profile.id,seed,exposureStops:stops};
+ return output;
+}
+function resolvePaper(p){
+ return P.PAPER_MATERIALS.find(x=>x.id===p.paperProfile)||P.PAPER_MATERIALS[0];
+}
+function processPaperPrint(input,p,seed){
+ if(input.representation!=="negative-density")throw new TypeError("Paper printing requires negative-density");
+ const profile=resolvePaper(p),stops=Number(p.exposureStops??0),exposure=Math.pow(2,Math.max(-6,Math.min(6,stops)));
+ const output=createOutputLike(input,"paper-reflectance / "+profile.id,"paper-reflectance","relative-reflectance"),src=input.data,d=output.data;
+ for(let i=0;i<src.length;i+=4){
+  for(let c=0;c<3;c++){
+   const transmission=Math.pow(10,-Math.max(0,src[i+c]));
+   const paperExposure=transmission*exposure*profile.sensitivity[c];
+   const response=paperExposure/(paperExposure+profile.midExposure);
+   const density=profile.baseFog[c]+profile.maxDensity[c]*Math.pow(clamp(response),profile.gamma[c]);
+   d[i+c]=clamp(profile.whitePoint[c]*Math.pow(10,-density));
+  }
+  d[i+3]=src[i+3];
+ }
+ output.metadata={operator:"negative-to-paper-transfer",profile:profile.id,seed,exposureStops:stops};
+ return output;
+}
+function processPaperSurface(input,p,seed){
+ if(input.representation!=="paper-reflectance")throw new TypeError("Paper surface requires paper-reflectance");
+ const profile=resolvePaper(p),output=F.cloneField(input,"paper-surface / "+input.name),d=output.data,w=input.width,h=input.height;
+ const strength=clamp(p.strength??.5),rng=seeded(seed),gw=Math.max(8,Math.min(128,Math.round(w/18))),gh=Math.max(8,Math.min(128,Math.round(h/18)));
+ const fibre=makeNoiseGrid(gw,gh,rng),tooth=makeNoiseGrid(Math.min(256,gw*3),Math.min(256,gh*3),seeded(seed+991));
+ const fiberAmount=profile.fiberStrength*strength,roughness=profile.tooth*strength;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4;
+  const low=noiseAt(fibre,x,y,w,h),high=noiseAt(tooth,x,y,w,h);
+  const directional=Math.sin((x*.31+y*.07)+low*2.1)*fiberAmount*.24;
+  const surface=low*fiberAmount+high*roughness*.34+directional+(rng()-.5)*roughness*.15;
+  for(let c=0;c<3;c++)d[i+c]=clamp(d[i+c]*(1+surface));
+ }
+ output.metadata=Object.assign({},output.metadata,{operator:"paper-surface-microstructure",profile:profile.id,seed});
+ return output;
+}
+function blurSingleChannel(data,width,height,sigma){
+ return gaussianBlur(data,width,height,1,sigma);
+}
+function processXerox(input,p,seed){
+ if(input.representation!=="paper-reflectance")throw new TypeError("Xerox generation requires paper-reflectance");
+ const machine=P.XEROX_MACHINES.find(x=>x.id===p.machineProfile)||P.XEROX_MACHINES[0];
+ const paper=resolvePaper({paperProfile:p.paperProfile||"office-copier"});
+ let current=F.cloneField(input,"xerox-source"),w=input.width,h=input.height;
+ const generations=Math.max(1,Math.min(6,Math.round(p.generations??2))),rng=seeded(seed);
+ for(let generation=0;generation<generations;generation++){
+  const source=current.data,coverage=new Float32Array(w*h),next=F.cloneField(current,"xerox-generation-"+(generation+1));
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=(y*w+x)*4,luma=.2126*source[i]+.7152*source[i+1]+.0722*source[i+2];
+   const density=-Math.log10(Math.max(.008,luma));
+   const exposed=smoothstep(machine.threshold-.055,machine.threshold+.055,density*machine.gain);
+   coverage[y*w+x]=clamp(exposed+machine.backgroundLift);
+  }
+  const scale=Math.min(1,480/Math.max(w,h)),sw=Math.max(1,Math.round(w*scale)),sh=Math.max(1,Math.round(h*scale)),small=new Float32Array(sw*sh);
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++)small[y*sw+x]=coverage[Math.min(h-1,Math.floor(y/scale))*w+Math.min(w-1,Math.floor(x/scale))];
+  const spread=blurSingleChannel(small,sw,sh,Math.max(.5,machine.edgeSpread*3*scale));
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=(y*w+x)*4,coverage0=coverage[y*w+x],blurred=samplePlane(spread,sw,sh,1,(x+.5)*sw/w-.5,(y+.5)*sh/h-.5,0);
+   const toner=clamp(coverage0+(blurred-coverage0)*machine.edgeSpread);
+   const localNoise=(rng()-.5)*machine.noise;
+   for(let c=0;c<3;c++){
+    const white=paper.whitePoint[c],base=(1-machine.backgroundLift*.42)*white;
+    const density=clamp(toner*machine.tonerDensity+localNoise);
+    next.data[i+c]=clamp(base*(1-density));
+   }
+   next.data[i+3]=source[i+3];
+  }
+  next.metadata={operator:"xerographic-transfer",profile:machine.id,generation:generation+1,seed:seed+generation};
+  current=next;
+ }
+ return current;
+}
+function processScannerCapture(input,p,seed){
+ if(input.representation!=="paper-reflectance")throw new TypeError("Scanner capture requires paper-reflectance");
+ const output=createOutputLike(input,"scanner-capture / "+input.name,"linear-radiance","relative-light",{min:0,max:1});
+ const rng=seeded(seed),source=input.data,d=output.data;
+ const gains=p.channelGain||[1.02,1,.96],exposure=Math.pow(2,Number(p.exposureStops??0));
+ for(let i=0;i<source.length;i+=4){
+  for(let c=0;c<3;c++){
+   const grain=(rng()-.5)*clamp(p.sensorNoise??.008);
+   const reflected=clamp(source[i+c]*gains[c]*exposure+grain);
+   d[i+c]=F.srgbToLinear(reflected);
+  }
+  d[i+3]=source[i+3];
+ }
+ output.metadata={operator:"flatbed-scanner-capture",seed};
+ return output;
+}
+function createStateFromCanvas(canvas){
+ const fields=new F.MaterialFieldSet(canvas.width,canvas.height),source=F.canvasToLinearRadiance(canvas,"source-linear-radiance");
+ fields.set(source.name,source);fields.current=source.name;
+ return {fields,currentField:source.name,diagnostics:[],width:canvas.width,height:canvas.height};
+}
+function applyMaterialProcess(state,node){
+ const definition=PROCESS_DEFS[node.type];
+ if(!definition)throw new Error("Unknown material process: "+node.type);
+ const input=state.fields.get(state.currentField);
+ if(input.representation!==definition.input)throw new TypeError(node.type+" requires "+definition.input+" but received "+input.representation);
+ const p=node.parameters||node.params||{},seed=Number(node.seed??1);
+ let output;
+ switch(node.type){
+  case"optical-halation":output=processHalation(input,p,seed);break;
+  case"crisp-diffusion":output=processDiffusion(input,p,seed);break;
+  case"film-develop":output=processFilmDevelop(input,p,seed);break;
+  case"silver-gelatin-print":output=processPaperPrint(input,p,seed);break;
+  case"paper-surface":output=processPaperSurface(input,p,seed);break;
+  case"xerox-generation":output=processXerox(input,p,seed);break;
+  case"scanner-capture":output=processScannerCapture(input,p,seed);break;
+  default:throw new Error("Material process has no evaluator: "+node.type);
+ }
+ const key=(node.id||node.type)+"@"+state.diagnostics.length;
+ state.fields.set(key,output);state.currentField=key;
+ const stats=F.inspectField(output),entry={id:node.id||node.type,type:node.type,input:input.name,output:key,representation:output.representation,stats,valid:stats.valid};
+ state.diagnostics.push(entry);
+ if(!stats.valid)throw new Error(node.type+" produced non-finite values");
+ return output;
+}
+function validateMaterialGraph(nodes){
+ let representation="linear-radiance";const errors=[];
+ for(let index=0;index<nodes.length;index++){
+  const node=nodes[index],def=PROCESS_DEFS[node.type];
+  if(!def){errors.push({index,id:node.id,type:node.type,message:"Unknown process type"});continue;}
+  if(node.enabled===false)continue;
+  if(def.input!==representation)errors.push({index,id:node.id,type:node.type,message:"Expected "+def.input+" after previous process, received "+representation});
+  representation=def.output;
+ }
+ return {valid:errors.length===0,errors,outputRepresentation:representation};
+}
+function renderMaterialState(state,canvas){
+ const field=state.fields.get(state.currentField);
+ return F.fieldToCanvas(field,canvas);
+}
+function evaluateMaterialGraph(sourceCanvas,nodes,seed=1){
+ const validation=validateMaterialGraph(nodes);
+ if(!validation.valid)throw new Error("Invalid material process graph: "+validation.errors.map(x=>x.message).join("; "));
+ const state=createStateFromCanvas(sourceCanvas);
+ for(let index=0;index<nodes.length;index++){
+  const node=nodes[index];if(node.enabled===false)continue;
+  applyMaterialProcess(state,Object.assign({seed:seed+index*131},node));
+ }
+ const canvas=renderMaterialState(state);
+ return {canvas,state,diagnostics:state.diagnostics,outputRepresentation:validation.outputRepresentation};
+}
+global.ELIFiltersMaterialProcesses={PROCESS_DEFS,createStateFromCanvas,applyMaterialProcess,validateMaterialGraph,evaluateMaterialGraph,renderMaterialState};
+})(window);
