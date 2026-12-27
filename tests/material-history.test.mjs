@@ -127,7 +127,7 @@ test("reports children and branch ownership for genealogy navigation",()=>{
 });
 
 test("fingerprints are reproducible and include original dimensions",()=>{
- const canvas={width:640,height:480,getContext(){return {drawImage(){},getImageData(){return {data:new Uint8ClampedArray(96*96*4).fill(127)}};}}};
+ const canvas={width:640,height:480,getContext(){return {drawImage(){},getImageData(){return {data:new Uint8ClampedArray(96*96*4).fill(127)};}};}};
  const first=H.fingerprintCanvas(canvas),second=H.fingerprintCanvas(canvas);
  assert.equal(first,second);
  assert.match(first,/^sampled-fnv1a-v1:/);
