@@ -15,9 +15,9 @@ Profile libraries are separate from processing code:
 - **CRT profiles:** consumer television, studio monitor and arcade cabinet; aperture-grille, shadow-mask and slot-mask patterns.
 
 ## Typed material fields / numerical microscope
-The independent material-field foundation uses typed `Float32Array` planes with explicit dimensions, channel semantics, representation and units. It supports scalar masks, luma-alpha, RGB and RGBA layouts, linear-radiance conversion, cloning, field-set validation and numerical inspection (finite/non-finite counts, channel ranges, alpha coverage and luminance statistics). A 24-megapixel allocation ceiling prevents accidental unbounded field allocation. The numerical core is loaded by the local app and has a Node built-in test suite: `node --test tests/material-fields.test.mjs`.
+The independent material-field foundation uses typed `Float32Array` planes with explicit dimensions, channel semantics, representation and units. It supports scalar masks, luma-alpha, RGB and RGBA layouts, linear-radiance conversion, cloning, field-set validation and numerical inspection (finite/non-finite counts, channel ranges, alpha coverage and luminance statistics). A 24-megapixel allocation ceiling prevents accidental unbounded field allocation. The numerical core is loaded by the local app and has a Node built-in test suite: `node --test tests/*.test.mjs`.
 
-Film, paper, copier and optical material profile libraries are versioned data, kept separate from effect execution.
+Film, paper, copier and optical material profile libraries are versioned data, kept separate from effect execution. The separate material-process graph now models explicit representation transitions: linear radiance → negative density → paper reflectance → scanner-captured linear radiance, with an independent direct digital-to-paper path. Processes reject incompatible inputs, retain per-stage diagnostics and stop on non-finite output. This physical-material graph is a separate foundation from the legacy Canvas effect stack.
 
 ## Unified look contract and HENKEI workflow
 Every preset has a local, deterministic preview recipe (kind, palette, seed) and one serializable effect chain. Preview thumbnails are generated locally, so no preset depends on remote image services. ELI_LOOK v1 JSON exports versioned effect descriptors with stable IDs, order, stage, enabled state, seed and parameters, plus preview metadata and HENKEI capability declarations. Unknown effect types are rejected on import rather than silently omitted.
@@ -69,5 +69,7 @@ The profile values are artistic approximations, not calibrated simulations of sp
 - `src/profiles.js` — media profile libraries
 - `src/material-profiles.js` — versioned film, paper, copier and optical materials
 - `src/material-fields.js` — typed material planes and numerical microscope
+- `src/material-processes.js` — representation-aware optical, film, paper, xerox and scanner process graph
 - `src/utils.js` — pixel and random utilities
 - `tests/material-fields.test.mjs` — numerical field validation tests
+- `tests/material-processes.test.mjs` — material graph and process tests
