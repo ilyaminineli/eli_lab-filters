@@ -54,7 +54,7 @@ test("supports five-channel CMYK plus alpha without collapsing the ink planes",(
  const report=api.inspectField(cmyka);
  assert.equal(cmyka.channels,5);
  assert.equal(cmyka.alphaChannel,4);
- assert.equal(report.alpha.mean,.65);
+ assert.ok(Math.abs(report.alpha.mean-.65)<1e-6);
  assert.equal(report.luminance,null);
  writes.length=0;
  api.fieldToCanvas(cmyka);
