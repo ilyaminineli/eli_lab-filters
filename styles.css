@@ -30,26 +30,6 @@
 .microscope-generation-history{color:#d3b18a!important;opacity:.9}
 
 
-.calibration-panel{margin-top:12px}
-.calibration-tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.calibration-tools .micro-button,.calibration-upload{border:1px solid var(--line);background:#19191f;padding:7px 9px;color:var(--text);font:8px var(--mono);cursor:pointer}
-.calibration-upload{position:relative;display:inline-flex;align-items:center}
-.calibration-upload input{display:none}
-.calibration-tools button:disabled{opacity:.35;cursor:not-allowed}
-.calibration-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
-.calibration-meta label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:8px}
-.calibration-meta input{width:100%;min-width:0;background:#19191f;border:1px solid var(--line);color:var(--text);padding:7px;font:8px var(--mono)}
-.calibration-help{color:var(--muted);font-size:9px;line-height:1.6}
-.calibration-scan-wrap{position:relative;max-height:65vh;overflow:auto;background:#09090c;border:1px solid var(--line);margin:9px 0}
-#calibrationScanCanvas{display:block;width:100%;height:auto;cursor:crosshair}
-.calibration-points{position:sticky;bottom:0;padding:7px 9px;background:#101014eF;color:var(--accent);font-size:8px;pointer-events:none}
-.calibration-results{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.calibration-summary{padding:9px;border:1px solid #454a3e;background:#171a15;color:var(--accent);font-size:9px;line-height:1.6}
-.calibration-measurements{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-.calibration-measurement{display:flex;flex-direction:column;gap:4px;min-width:0;padding:7px;border:1px solid var(--line);background:#17171d}
-.calibration-measurement strong{font-size:8px;color:var(--accent)}
-.calibration-measurement span,.calibration-measurement small{font-size:8px;color:var(--muted);overflow-wrap:anywhere}
-@media(max-width:700px){.calibration-meta,.calibration-measurements{grid-template-columns:1fr}.calibration-tools>*{flex:1 1 auto;text-align:center}}
 
 .history-panel{margin-top:12px;min-width:0}
 .history-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0 12px}
@@ -72,5 +52,3 @@
 .history-footnote{font-size:8px;line-height:1.5;color:var(--muted);margin:10px 0 0}
 @media(max-width:700px){.history-rows{grid-template-columns:1fr}.history-toolbar button,.history-import{font-size:7px;padding:6px}}
 
-.calibration-confirm{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:8px;margin:8px 0}
-.calibration-confirm input{accent-color:var(--accent)}
