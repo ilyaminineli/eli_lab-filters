@@ -1,27 +1,38 @@
 # ELI LAB FILTERS
 
-A local-first, browser-native analog imaging laboratory. Open `index.html` in a modern browser; no build tool, package manager, backend or upload service is required.
+A local-first, browser-native analog imaging laboratory. Open `index.html` in a modern browser. No build tool, package manager, backend or external image service is required.
 
-## M0 foundation
-- Local image import and generated sample scene.
-- Wipe comparison, source/output views and PNG export.
-- Non-destructive ordered effect chain with per-effect bypass and parameters.
-- Film, lens, tape, CRT, sensor and camcorder OSD effect families.
-- Four starting looks: Analog Looks, Night Camcorder, CRT Green, Expired 35mm.
+## Signal-lab architecture
+The application is split into three systems:
+1. **Scene graph** — independently toggleable SVG/image layers, opacity and blend order. The included *Paths Crossing — Station Study* scene is authored as multiple SVG source layers.
+2. **Signal chain** — non-destructive ordered passes. Every pass reads the previous stage and writes into a separate ping-pong buffer. Effects can be bypassed, reordered, inspected or removed.
+3. **Look variation** — deterministic seeded parameter perturbation; user looks can be saved locally in browser storage.
 
-## Engine model
-Canvas 2D is the baseline pixel pipeline. A source image remains immutable and effects render in order through reusable offscreen buffers. Random texture stages use fixed seeds to keep still-image output reproducible.
+## Effect families
+- **Photo:** exposure / tone.
+- **Optics:** lens distortion, chromatic aberration, vignette, softness, highlight diffusion and light leaks.
+- **Film:** emulsion response, toe / shoulder, colour crossover, grain, halation, gate weave, dust and scratches.
+- **Tape / video:** Y/C separation approximation, chroma delay and bleed, luma/chroma noise, horizontal jitter, tracking bands, dropouts, head switching, CCD-style noise and interlace.
+- **Display:** CRT curvature remap, scanlines, phosphor triad, beam modulation and bloom.
+- **Print:** paper tint / texture, dot gain, ink density and edge darkening.
+- **Overlay:** camcorder OSD.
 
-## Current limitations
-This is the initial functional scaffold, not yet a calibrated physical simulator. Current chromatic aberration and CRT curvature are approximations; tape chroma phase, true time-base correction, scanline timing and phosphor persistence require dedicated passes. The current OSD is a simple overlay. Video import and temporal processing are not in M0.
+## Accuracy notes
+This is an artistic analog-image model, not an electrical or chemical laboratory calibration. The tape Y/C treatment is a simplified composite-video approximation; CRT phosphor and beam behaviour are stylised; halation and bloom use thresholded blurred light. The processing stages are explicit and replaceable.
 
 ## Roadmap
-- M1 optics / film: RGB channel displacement, lens distortion remap, highlight extraction and halation, calibrated grain, film response curves, gate weave.
-- M2 tape: luma/chroma subcarrier model, chroma delay/bleed, horizontal sync instability, head switching, dropouts and interlacing.
-- M3 CRT: geometric curvature remap, RGB phosphor triads, beam profile, persistence and bloom.
-- M4 authoring: saved custom looks, seeded random variation and effect groups.
-- M5 motion: video frames, temporal noise, tape instability and export.
-- M6 acceleration: WebGL2 backend, masks and advanced compositing.
+- **M1 — Optical / emulsion refinement:** per-channel lens profiles, calibrated film response curves, richer highlight scattering, variable grain spectra and frame-gate movement.
+- **M2 — Tape / video refinement:** NTSC/PAL composite encoding models, burst/phase errors, time-base correction, head-switching noise and temporal frame variation.
+- **M3 — CRT / display refinement:** display profiles, phosphor persistence, aperture grille / shadow mask variants and geometric screen glass.
+- **M4 — Authoring:** effect groups, masks, keyable parameters, preset import/export and scene compositing.
+- **M5 — Motion:** video source, temporal simulation and browser-side export.
+- **M6 — Acceleration:** WebGL2 renderer backend with Canvas 2D fallback.
 
-## Structure
-`index.html`, `styles.css`, `src/app.js`, `src/engine.js`, `src/looks.js`.
+## Files
+- `index.html`, `styles.css`
+- `src/app.js` — interface and authoring interactions
+- `src/sample-scene.js` — layered SVG sample artwork
+- `src/engine.js` — signal-chain orchestration
+- `src/effects.js` — effect passes
+- `src/looks.js` — effect definitions and looks
+- `src/utils.js` — pixel and random utilities
