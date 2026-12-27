@@ -31,7 +31,7 @@ function render(options={},seed=7331){
   {id:"print",type:"risograph-transfer",parameters:{
    printSystem:"offset-cmyk",paperProfile:"rc-colour-gloss",registration:.18,
    dotGain:.085,inkDensity:.96,screenFrequency:110,screenMode:0,
-   trapEfficiency:.92,trapCompensation:.22,edgeSpread:.55,edgeInteraction:1,paperSpread:.22,
+   trapEfficiency:.92,trapCompensation:.22,edgeSpread:.55,edgeInteraction:1,
    ...options
   },seed}
  ],seed);
