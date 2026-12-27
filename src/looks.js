@@ -31,8 +31,8 @@ const LOOKS = [
  ]},
  {id:"instant-print",name:"INTEGRAL FILM / INSTANT PRINT",type:"INSTANT",description:"Integral colour-film response with warm polymer-paper surface and optical capture",chain:[
   ["optical-halation",{opticalProfile:2,threshold:0.79,strength:0.1,radius:8}],
-  ["film-develop",{filmProfile:4,exposureStops:0.08}],
-  ["silver-gelatin-print",{paperProfile:0,exposureStops:0.12}],
+  ["integral-instant-exposure",{filmProfile:4,exposureStops:0.08}],
+  ["integral-instant-reveal",{paperProfile:0,cyanDensity:1,magentaDensity:1,yellowDensity:1}],
   ["paper-surface",{paperProfile:2,strength:0.46,seed:412}],
   ["scanner-optics",{mtf:.72,opticalSigma:.5,samplingScale:.85,shading:.08,readNoise:.001}],
   ["scanner-capture",{redGain:1.025,greenGain:1,blueGain:.955,exposureStops:0,sensorNoise:.004}]
@@ -64,22 +64,22 @@ const LOOKS = [
   ["scanner-capture",{redGain:1.01,greenGain:1,blueGain:.965,exposureStops:0,sensorNoise:.012}]
  ]},
  {id:"risograph-three-plate",name:"RISOGRAPH / THREE-PLATE",type:"PRINT TRANSFER",description:"Independent CMY coverage, angled halftone screens, plate drift and paper absorption",chain:[
-  ["ink-separation",{blackGeneration:.28}],
-  ["risograph-transfer",{printSystem:0,paperProfile:2,registration:.9,dotGain:.14,inkDensity:.88,screenFrequency:72,screenMode:0}],
+  ["spot-colour-separation",{spots:[{id:"fluorescent-pink",name:"Fluorescent Pink",ink:[1,.04,.32]},{id:"sun-yellow",name:"Sun Yellow",ink:[1,.82,.04]},{id:"process-blue",name:"Process Blue",ink:[.04,.34,.82]}]}],
+  ["risograph-spot-transfer",{paperProfile:2,registration:.9,dotGain:.14,inkDensity:.88,screenFrequency:72,screenMode:"am"}],
   ["paper-surface",{paperProfile:2,strength:.64,seed:902}],
   ["scanner-optics",{mtf:.72,opticalSigma:.5,samplingScale:.85,shading:.08,readNoise:.001}],
   ["scanner-capture",{redGain:1.025,greenGain:1,blueGain:.96,exposureStops:0,sensorNoise:.006}]
  ]},
  {id:"offset-cmyk",name:"OFFSET / FOUR-COLOUR PROCESS",type:"PRINT TRANSFER",description:"CMYK separation, four angled halftone screens, sheet-fed offset absorption and scanned stock",chain:[
   ["ink-separation",{blackGeneration:.88}],
-  ["risograph-transfer",{printSystem:1,paperProfile:0,registration:.18,dotGain:.085,inkDensity:.96,screenFrequency:110,screenMode:0}],
+  ["offset-transfer",{paperProfile:0,registration:.18,dotGain:.085,inkDensity:.96,screenFrequency:110,screenMode:"am"}],
   ["paper-surface",{paperProfile:0,strength:.16,seed:1101}],
   ["scanner-optics",{mtf:.72,opticalSigma:.5,samplingScale:.85,shading:.08,readNoise:.001}],
   ["scanner-capture",{redGain:1.01,greenGain:1,blueGain:.985,exposureStops:0,sensorNoise:.002}]
  ]},
  {id:"stencil-duplicator",name:"STENCIL / SPOT-INK DUPLICATOR",type:"PRINT TRANSFER",description:"Stochastic stencil dots, loose registration, absorbent stock and second-generation scan",chain:[
-  ["ink-separation",{blackGeneration:.12}],
-  ["risograph-transfer",{printSystem:2,paperProfile:3,registration:1.4,dotGain:.2,inkDensity:.82,screenFrequency:48,screenMode:1}],
+  ["spot-colour-separation",{spots:[{id:"duplicator-blue",name:"Duplicator Blue",ink:[.05,.16,.72]}]}],
+  ["stencil-transfer",{paperProfile:3,registration:1.4,dotGain:.2,inkDensity:.82,screenFrequency:48,screenMode:"fm"}],
   ["paper-surface",{paperProfile:3,strength:.82,seed:4802}],
   ["scanner-optics",{mtf:.72,opticalSigma:.5,samplingScale:.85,shading:.08,readNoise:.001}],
   ["scanner-capture",{redGain:1.035,greenGain:1,blueGain:.95,exposureStops:0,sensorNoise:.01}]
