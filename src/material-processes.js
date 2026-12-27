@@ -248,7 +248,8 @@ function processScannerCapture(input,p,seed){
 function createStateFromCanvas(canvas){
  const fields=new F.MaterialFieldSet(canvas.width,canvas.height),source=F.canvasToLinearRadiance(canvas,"source-linear-radiance");
  fields.set(source.name,source);fields.current=source.name;
- return {fields,currentField:source.name,diagnostics:[],width:canvas.width,height:canvas.height};
+ const stats=F.inspectField(source);
+ return {fields,currentField:source.name,diagnostics:[{id:"SOURCE",type:"source",input:"sRGB / canvas",output:source.name,representation:source.representation,stats,valid:stats.valid}],width:canvas.width,height:canvas.height};
 }
 function applyMaterialProcess(state,node){
  const definition=PROCESS_DEFS[node.type];
