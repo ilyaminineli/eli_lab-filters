@@ -200,35 +200,38 @@ function blurSingleChannel(data,width,height,sigma){
 }
 function processInkSeparation(input,p,seed){
  if(input.representation!=="linear-radiance")throw new TypeError("Ink separation requires linear-radiance");
+ const blackGeneration=clamp(p.blackGeneration??.72);
  const output=F.createField(
-  "ink-coverage / CMYK plates",input.width,input.height,4,{
+  "ink-coverage / CMYK plates",input.width,input.height,5,{
    representation:"ink-coverage",units:"fractional-coverage",
-   channelNames:["cyan","magenta","yellow","alpha"],range:{min:0,max:1},alphaChannel:3
+   channelNames:["cyan","magenta","yellow","black","alpha"],range:{min:0,max:1},alphaChannel:4
   }
  );
  const src=input.data,d=output.data;
- for(let i=0;i<src.length;i+=4){
+ for(let i=0,j=0;i<src.length;i+=4,j+=5){
   const cyan=1-clamp(src[i]),magenta=1-clamp(src[i+1]),yellow=1-clamp(src[i+2]);
-  d[i]=cyan;d[i+1]=magenta;d[i+2]=yellow;d[i+3]=src[i+3];
+  const black=Math.min(cyan,magenta,yellow)*blackGeneration;
+  d[j]=clamp(cyan-black);d[j+1]=clamp(magenta-black);d[j+2]=clamp(yellow-black);
+  d[j+3]=clamp(black);d[j+4]=src[i+3];
  }
- output.metadata={operator:"subtractive-colour-separation",seed};
+ output.metadata={operator:"subtractive-colour-separation",blackGeneration,seed};
  return output;
 }
 function processRisographTransfer(input,p,seed){
- if(input.representation!=="ink-coverage")throw new TypeError("Risograph transfer requires ink-coverage");
+ if(input.representation!=="ink-coverage"||input.channels!==5||input.alphaChannel!==4)throw new TypeError("Risograph transfer requires five-channel CMYK coverage with alpha");
  const system=resolveProfile(P.PRINT_SYSTEMS,p.printSystem),paper=resolvePaper(p),w=input.width,h=input.height,src=input.data;
  const output=createOutputLike(input,"risograph-print / "+system.id,"paper-reflectance","relative-reflectance");
  const d=output.data,rng=seeded(seed),registration=Math.max(0,Number(p.registration??system.registration));
  const dotGain=clamp(p.dotGain??system.dotGain),inkDensity=clamp(p.inkDensity??system.inkDensity);
- const blackGeneration=clamp(p.blackGeneration??system.blackGeneration),frequency=Number(p.screenFrequency??system.screenFrequency)/1000;
+ const frequency=Number(p.screenFrequency??system.screenFrequency)/1000;
  const mode=Number(p.screenMode??(system.screenMode==="fm"?1:0));
  const angles=[15,75,0,45].map(x=>x*Math.PI/180);
  const offsets=[[-.72,.2],[.43,-.36],[.16,.64],[0,0]].map(([x,y])=>[x*registration,y*registration]);
  const absorb=system.absorption;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const i=(y*w+x)*4,coverages=[];
-  for(let plate=0;plate<3;plate++){
-   const [dx,dy]=offsets[plate],coverage=clamp(samplePlane(src,w,h,4,x+dx,y+dy,plate));
+  const i=(y*w+x)*5,o=(y*w+x)*4,plates=[];
+  for(let plate=0;plate<4;plate++){
+   const [dx,dy]=offsets[plate],coverage=clamp(samplePlane(src,w,h,5,x+dx,y+dy,plate));
    const grown=clamp(coverage+dotGain*coverage*(1-coverage)*1.35);
    let deposit;
    if(mode===1)deposit=grown>rng()?1:0;
@@ -238,22 +241,15 @@ function processRisographTransfer(input,p,seed){
     const screen=.5+.25*(Math.sin(u)+Math.sin(v));
     deposit=smoothstep(screen-.12,screen+.12,grown);
    }
-   coverages.push(deposit);
+   plates.push(deposit);
   }
-  const rawBlack=Math.min(
-   samplePlane(src,w,h,4,x,y,0),
-   samplePlane(src,w,h,4,x,y,1),
-   samplePlane(src,w,h,4,x,y,2)
-  )*blackGeneration;
-  const kCoverage=clamp(rawBlack+dotGain*rawBlack*(1-rawBlack));
-  const plates=[coverages[0],coverages[1],coverages[2],kCoverage];
   for(let channel=0;channel<3;channel++){
    let density=0;
    for(let plate=0;plate<4;plate++)density+=plates[plate]*inkDensity*absorb[plate][channel];
    const paperGrain=(rng()-.5)*paper.fiberStrength*.08;
-   d[i+channel]=clamp(paper.whitePoint[channel]*Math.pow(10,-density)*(1+paperGrain));
+   d[o+channel]=clamp(paper.whitePoint[channel]*Math.pow(10,-density)*(1+paperGrain));
   }
-  d[i+3]=src[i+3];
+  d[o+3]=src[i+4];
  }
  output.metadata={
   operator:"registered-halftone-ink-transfer",profile:system.id,paper:paper.id,seed,
