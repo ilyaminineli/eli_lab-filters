@@ -120,6 +120,26 @@ function renderMicroscope(){
   row.append(thumb,info,stateLabel);host.append(row);
  });
 }
+const MATERIAL_PROFILE_BINDINGS={
+ "optical-halation":[["opticalProfile","OPTICAL_MATERIALS"]],
+ "film-develop":[["filmProfile","FILM_MATERIALS"]],
+ "silver-gelatin-print":[["paperProfile","PAPER_MATERIALS"]],
+ "digital-to-paper":[["paperProfile","PAPER_MATERIALS"]],
+ "paper-surface":[["paperProfile","PAPER_MATERIALS"]],
+ "ink-separation":[],
+ "risograph-transfer":[["printSystem","PRINT_SYSTEMS"],["paperProfile","PAPER_MATERIALS"]],
+ "xerox-generation":[["machineProfile","XEROX_MACHINES"],["paperProfile","PAPER_MATERIALS"]]
+};
+function captureProfileRefs(type,parameters){
+ const library=window.ELIFiltersMaterialProfiles||{},bindings=MATERIAL_PROFILE_BINDINGS[type]||[];
+ return bindings.flatMap(([parameter,collectionName])=>{
+  const collection=library[collectionName],value=parameters[parameter];
+  if(!Array.isArray(collection)||!collection.length)return [];
+  const profile=Number.isInteger(value)?collection[value]:collection.find(item=>item.id===value);
+  if(!profile)return [];
+  return [{parameter,id:profile.id,version:Number(profile.version||1),snapshot:clone(profile)}];
+ });
+}
 function compactDiagnostics(entries){
  return (entries||[]).map(entry=>({
   id:entry.id||null,type:entry.type||"process",input:entry.input||null,output:entry.output||null,
@@ -142,7 +162,7 @@ function commitArtifact(){
   const recipe=chain.map((node,index)=>({
    id:node.id||"process-"+(index+1),type:node.type,version:EFFECTS[node.type]?.version||1,
    domain:EFFECTS[node.type]?.domain||"legacy",enabled:node.enabled!==false,
-   seed:node.seed??null,parameters:clone(Object.assign({},EFFECTS[node.type]?.defaults||{},node.params||{}))
+   seed:node.seed??null,parameters:clone(Object.assign({},EFFECTS[node.type]?.defaults||{},node.params||{})),profileRefs:captureProfileRefs(node.type,Object.assign({},EFFECTS[node.type]?.defaults||{},node.params||{}))
   }));
   const lastMaterial=diagnostics.filter(entry=>entry.type!=="source").at(-1),lastStage=chain.filter(node=>node.enabled!==false).at(-1);
   const artifact=History.appendArtifact(history,{
