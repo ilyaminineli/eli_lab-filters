@@ -506,4 +506,5 @@ $("#calibrationExport").onclick=()=>{
  a.href=url;a.download="eli-lab-print-calibration.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);calibrationStatus("CALIBRATION REPORT EXPORTED");
 };
 
-init();\nwindow.addEventListener("resize",()=>updatePreviewMode());\n
+init();
+window.addEventListener("resize",()=>updatePreviewMode());
