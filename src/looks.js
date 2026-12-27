@@ -44,21 +44,21 @@ const LOOKS = [
   ["exposure",{brightness:0.9,contrast:1.22,saturation:0.88}],
   ["lens",{profile:1,distortion:0.006,chromatic:0.32,vignette:0.46,softness:0.035}],
   ["halation",{threshold:0.55,strength:0.58,radius:20,warmth:0.78}],
-  ["diffusion",{radius:2.1,softness:0.12,clarity:0.2,highlightProtect:0.42}],
+  ["diffusion",{radius:2.1,softness:0.16,clarity:0.1,highlightProtect:0.42}],
   ["film",{stock:2,grain:0.28,grainSize:0.34,chromaGrain:0.14,halation:0,toe:0.13,shoulder:0.22,temperature:0.04,tint:0.01,fade:0.02,crossProcess:0.04}],
   ["grime",{strength:0.64,fineNoise:0.32,mottle:0.42,dust:0.42,fibers:0.26,smudges:0.28,scratches:0.16,edgeWear:0.22,seed:214}]
  ]},
  {id:"xerox-dirty-paper",name:"XEROX / DIRTY PAPER",type:"PRINT",description:"Toner contours, cloudy paper, fibres and worn edges",chain:[
   ["exposure",{brightness:1.02,contrast:1.22,saturation:0.35}],
   ["xerox",{threshold:0.52,contrast:1.82,posterize:0.82,edgeInk:0.72,halftone:0.22,paperTint:0.56,inkDensity:0.94}],
-  ["diffusion",{radius:1.35,softness:0.045,clarity:0.18,highlightProtect:0.12}],
+  ["diffusion",{radius:1.35,softness:0.065,clarity:0.035,highlightProtect:0.12}],
   ["grime",{strength:0.58,fineNoise:0.36,mottle:0.78,dust:0.44,fibers:0.46,smudges:0.58,scratches:0.22,edgeWear:0.68,seed:51}]
  ]},
  {id:"soft-dirty-negative",name:"SOFT / DIRTY NEGATIVE",type:"FILM",description:"Gentle lens softness with retained detail and restrained halation",chain:[
   ["exposure",{brightness:0.98,contrast:1.04,saturation:0.98}],
   ["lens",{profile:1,distortion:0.012,chromatic:0.45,vignette:0.3,softness:0.12}],
   ["halation",{threshold:0.68,strength:0.3,radius:13,warmth:0.52}],
-  ["diffusion",{radius:3,softness:0.15,clarity:0.23,highlightProtect:0.46}],
+  ["diffusion",{radius:3,softness:0.22,clarity:0.15,highlightProtect:0.46}],
   ["film",{stock:0,grain:0.16,grainSize:0.42,chromaGrain:0.08,halation:0,toe:0.14,shoulder:0.2,temperature:0.02,tint:0.01,fade:0.03,crossProcess:0}],
   ["grime",{strength:0.4,fineNoise:0.2,mottle:0.3,dust:0.18,fibers:0.1,smudges:0.28,scratches:0.06,edgeWear:0.14,seed:93}]
  ]}
@@ -78,7 +78,7 @@ const EFFECTS = {
  print:{name:"Photographic Print",family:"PRINT",defaults:{paper:0,dotGain:0,inkDensity:0,edgeDarkening:0},controls:{paper:range(0,1),dotGain:range(0,1),inkDensity:range(0,1),edgeDarkening:range(0,1)}},
  osd:{name:"Camcorder OSD",family:"OVERLAY",defaults:{enabled:true,opacity:0.9,style:0},controls:{opacity:range(0,1),style:range(0,2,1)}},
  halation:{name:"Highlight Halation",family:"OPTICS",defaults:{threshold:0.58,strength:0.42,radius:16,warmth:0.72},controls:{threshold:range(0.2,0.95),strength:range(0,1),radius:range(1,60,1),warmth:range(0,1)}},
- diffusion:{name:"Crisp Optical Diffusion",family:"OPTICS",defaults:{radius:1.8,softness:0.1,clarity:0.12,highlightProtect:0.3},controls:{radius:range(0.25,8,0.25),softness:range(0,0.4),clarity:range(0,0.5),highlightProtect:range(0,1)}},
+ diffusion:{name:"Crisp Optical Diffusion",family:"OPTICS",defaults:{radius:1.8,softness:0.12,clarity:0.06,highlightProtect:0.3},controls:{radius:range(0.25,8,0.25),softness:range(0,0.4),clarity:range(0,0.5),highlightProtect:range(0,1)}},
  grime:{name:"Surface Grime / Emulsion Dirt",family:"SURFACE",defaults:{strength:0.48,fineNoise:0.2,mottle:0.35,dust:0.24,fibers:0.12,smudges:0.2,scratches:0.1,edgeWear:0.18,seed:31},controls:{strength:range(0,1),fineNoise:range(0,1),mottle:range(0,1),dust:range(0,1),fibers:range(0,1),smudges:range(0,1),scratches:range(0,1),edgeWear:range(0,1),seed:range(1,999,1)}},
  xerox:{name:"Photocopy / Toner Contours",family:"PRINT",defaults:{threshold:0.53,contrast:1.6,posterize:0.7,edgeInk:0.5,halftone:0.12,paperTint:0.5,inkDensity:0.9},controls:{threshold:range(0.15,0.85),contrast:range(0.5,3,0.05),posterize:range(0,1),edgeInk:range(0,1),halftone:range(0,1),paperTint:range(0,1),inkDensity:range(0,1)}}
 };
