@@ -8,7 +8,7 @@ The synthetic print chart remains a deterministic software regression fixture. I
 
 - `src/print-calibration.js` provides a versioned CAL-01 chart definition, chart renderer, four-point projective registration, robust central patch sampling, fine-line averaging and slanted-edge 10–90% transition-width measurement.
 - `tests/print-calibration.test.mjs` verifies homography, invalid geometry handling, measurement and provenance.
-- The calibration report is advisory. It does not silently rewrite material profiles.
+- The calibration report is advisory. It does not silently rewrite material profiles. The report marks `quality.physicalReference` true only when the operator explicitly confirms that the uploaded scan is from a physical print; otherwise it remains an unconfirmed reference image.
 - The current report estimates paper-white channel gain, neutral bias, substrate-relative black optical density, mean patch RMSE and slanted-edge 10–90% transition width in scan pixels. It records stock/process/scanner metadata supplied by the operator.
 - Registration currently uses four manually selected fiducial centres in TL, TR, BR, BL order. This is deliberate: automatic fiducial detection and confidence scoring are not yet claimed.
 - The slanted-edge result is a first-order edge-spread diagnostic, not a complete ISO-style MTF measurement. Fine-line patch averaging is a resolution check, not a halftone frequency/angle estimator.
