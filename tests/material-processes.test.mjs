@@ -45,9 +45,16 @@ test("validates representation transitions across analog process chains",()=>{
   {type:"xerox-generation"},
   {type:"scanner-capture"}
  ];
+ const fourPlatePrint=[
+  {type:"ink-separation",parameters:{blackGeneration:.28}},
+  {type:"risograph-transfer",parameters:{printSystem:0,paperProfile:2}},
+  {type:"paper-surface"},
+  {type:"scanner-capture"}
+ ];
  assert.equal(processes.validateMaterialGraph(filmPrint).valid,true);
  assert.equal(processes.validateMaterialGraph(filmPrint).outputRepresentation,"linear-radiance");
  assert.equal(processes.validateMaterialGraph(directPrint).valid,true);
+ assert.equal(processes.validateMaterialGraph(fourPlatePrint).valid,true);
  const invalid=processes.validateMaterialGraph([{type:"film-develop"},{type:"paper-surface"}]);
  assert.equal(invalid.valid,false);
  assert.match(invalid.errors[0].message,/Expected paper-reflectance/);
@@ -93,6 +100,26 @@ test("film development and silver-gelatin printing preserve valid typed fields",
  assert.ok(result.diagnostics.every(entry=>entry.stats.nonFiniteValues===0));
 });
 
+
+
+test("CMYK separation retains K as a real plate and preserves alpha through print transfer",()=>{
+ const pixels=new Uint8ClampedArray([200,140,80,128,40,80,120,255]);
+ const canvas={width:2,height:1,getContext(){return {getImageData(){return {data:pixels};}};}};
+ const state=processes.createStateFromCanvas(canvas);
+ const separated=processes.applyMaterialProcess(state,{id:"cmyk",type:"ink-separation",parameters:{blackGeneration:.5},seed:3});
+ assert.equal(separated.channels,5);
+ assert.deepEqual(Array.from(separated.channelNames),["cyan","magenta","yellow","black","alpha"]);
+ assert.equal(separated.alphaChannel,4);
+ const linear=window.ELIFiltersMaterialFields.srgbToLinear;
+ const cyan=1-linear(200/255),magenta=1-linear(140/255),yellow=1-linear(80/255);
+ assert.ok(Math.abs(separated.data[3]-Math.min(cyan,magenta,yellow)*.5)<1e-6);
+ assert.ok(Math.abs(separated.data[4]-128/255)<1e-6);
+ const printed=processes.applyMaterialProcess(state,{id:"riso",type:"risograph-transfer",parameters:{printSystem:0,paperProfile:2},seed:19});
+ assert.equal(printed.representation,"paper-reflectance");
+ assert.equal(printed.alphaChannel,3);
+ assert.ok(Math.abs(printed.data[3]-128/255)<1e-6);
+ assert.equal(processes.inspectField?processes.inspectField(printed).valid:window.ELIFiltersMaterialFields.inspectField(printed).valid,true);
+});
 
 test("scanner RGB gain controls affect only their corresponding channels",()=>{
  const scan=redGain=>{
