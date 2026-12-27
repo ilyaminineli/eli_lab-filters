@@ -13,7 +13,7 @@ const PATCHES=[
  {id:"neutral-25",rgb:[190,190,190],kind:"solid"},
  {id:"neutral-50",rgb:[128,128,128],kind:"solid"},
  {id:"neutral-75",rgb:[64,64,64],kind:"solid"},
- {id:"fine-lines",rgb:[0,0,0],kind:"edge",alternate:[255,255,255]}
+ {id:"neutral-10",rgb:[230,230,230],kind:"solid"},\n {id:"neutral-90",rgb:[26,26,26],kind:"solid"},\n {id:"fine-lines",rgb:[128,128,128],kind:"fine-lines"},\n {id:"slanted-edge",rgb:[128,128,128],kind:"slanted-edge"}
 ];
 const GRID={columns:4,rows:4,left:.105,top:.13,width:.79,height:.72,gapX:.012,gapY:.014};
 const FIDUCIALS=[{x:.035,y:.045},{x:.965,y:.045},{x:.965,y:.955},{x:.035,y:.955}];
