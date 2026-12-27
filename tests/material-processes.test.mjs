@@ -1,0 +1,101 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const writes=[];
+const document={
+ createElement(){
+  return {
+   width:0,height:0,
+   getContext(){
+    return {
+     createImageData(width,height){return {width,height,data:new Uint8ClampedArray(width*height*4)};},
+     putImageData(image){writes.push(new Uint8ClampedArray(image.data));}
+    };
+   }
+  };
+ }
+};
+const window={};
+const context={window,document,Float32Array,Uint8ClampedArray,Map,Math,Number,Object,Array,RangeError,TypeError,Error};
+for(const path of ["../src/utils.js","../src/material-fields.js","../src/material-profiles.js","../src/material-processes.js"]){
+ vm.runInNewContext(readFileSync(new URL(path,import.meta.url),"utf8"),context,{filename:path});
+}
+const processes=window.ELIFiltersMaterialProcesses;
+
+function sourceCanvas(){
+ const pixels=new Uint8ClampedArray([
+  220,180,130,255, 70,100,130,255,
+  20,20,20,255, 255,255,255,255
+ ]);
+ return {width:2,height:2,getContext(){return {getImageData(){return {data:pixels};}};}};
+}
+
+test("validates representation transitions across analog process chains",()=>{
+ const filmPrint=[
+  {type:"film-develop"},
+  {type:"silver-gelatin-print"},
+  {type:"paper-surface"},
+  {type:"scanner-capture"}
+ ];
+ const directPrint=[
+  {type:"digital-to-paper"},
+  {type:"paper-surface"},
+  {type:"xerox-generation"},
+  {type:"scanner-capture"}
+ ];
+ assert.equal(processes.validateMaterialGraph(filmPrint).valid,true);
+ assert.equal(processes.validateMaterialGraph(filmPrint).outputRepresentation,"linear-radiance");
+ assert.equal(processes.validateMaterialGraph(directPrint).valid,true);
+ const invalid=processes.validateMaterialGraph([{type:"film-develop"},{type:"paper-surface"}]);
+ assert.equal(invalid.valid,false);
+ assert.match(invalid.errors[0].message,/Expected paper-reflectance/);
+});
+
+test("disabled stages do not alter the required representation",()=>{
+ const result=processes.validateMaterialGraph([
+  {type:"film-develop"},
+  {type:"paper-surface",enabled:false},
+  {type:"silver-gelatin-print"}
+ ]);
+ assert.equal(result.valid,true);
+ assert.equal(result.outputRepresentation,"paper-reflectance");
+});
+
+test("evaluates a digital-to-paper, copier and scanner chain with finite diagnostics",()=>{
+ writes.length=0;
+ const result=processes.evaluateMaterialGraph(sourceCanvas(),[
+  {id:"direct-print",type:"digital-to-paper",parameters:{paperProfile:"matte-cotton",inkDensity:.9,gamma:1.1}},
+  {id:"surface",type:"paper-surface",parameters:{strength:.7},seed:17},
+  {id:"copy",type:"xerox-generation",parameters:{machineProfile:"office-copier-generation-2",generations:2},seed:31},
+  {id:"scan",type:"scanner-capture",parameters:{sensorNoise:.002},seed:43}
+ ],101);
+ assert.equal(result.outputRepresentation,"linear-radiance");
+ assert.equal(result.diagnostics.length,4);
+ assert.ok(result.diagnostics.every(entry=>entry.valid));
+ assert.equal(result.state.currentField,"scan@3");
+ const output=Array.from(writes.at(-1));
+ assert.equal(output.length,16);
+ assert.ok(output.some((value,index)=>index%4!==3&&value>0));
+});
+
+test("film development and silver-gelatin printing preserve valid typed fields",()=>{
+ writes.length=0;
+ const result=processes.evaluateMaterialGraph(sourceCanvas(),[
+  {type:"film-develop",parameters:{filmProfile:"c41-daylight-250",exposureStops:.25},seed:5},
+  {type:"silver-gelatin-print",parameters:{paperProfile:"fibre-silver-warm",exposureStops:.1}},
+  {type:"scanner-capture",parameters:{sensorNoise:0}}
+ ],7);
+ assert.deepEqual(result.diagnostics.map(entry=>entry.representation),[
+  "negative-density","paper-reflectance","linear-radiance"
+ ]);
+ assert.ok(result.diagnostics.every(entry=>entry.stats.nonFiniteValues===0));
+});
+
+test("rejects incompatible process input before mutating field state",()=>{
+ const state=processes.createStateFromCanvas(sourceCanvas());
+ assert.throws(()=>processes.applyMaterialProcess(state,{type:"paper-surface"}),/requires paper-reflectance/);
+ assert.equal(state.diagnostics.length,0);
+ assert.equal(state.currentField,"source-linear-radiance");
+});
