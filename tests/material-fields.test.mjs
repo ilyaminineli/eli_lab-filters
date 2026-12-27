@@ -39,10 +39,27 @@ test("creates semantic channel layouts, including luma-alpha",()=>{
 test("rejects unsafe dimensions, invalid channel layouts and invalid alpha indices",()=>{
  assert.throws(()=>api.createField("bad",0,1),/positive safe integers/);
  assert.throws(()=>api.createField("too-large",5000,5000),/24-megapixel/);
- assert.throws(()=>api.createField("bad",1,1,5),/one to four channels/);
+ assert.throws(()=>api.createField("bad",1,1,6),/one to five channels/);
  assert.throws(()=>api.createField("bad",1,1,2,{alphaChannel:2}),/outside its channel layout/);
  assert.throws(()=>api.createField("bad",1,1,3,{channelNames:["red"]}),/channel names/);
  assert.throws(()=>api.createField("bad",1,1,1,{range:{min:2,max:1}}),/finite ordered bounds/);
+});
+
+
+test("supports five-channel CMYK plus alpha without collapsing the ink planes",()=>{
+ const cmyka=api.createField("plates",1,1,5,{
+  representation:"ink-coverage",channelNames:["cyan","magenta","yellow","black","alpha"],alphaChannel:4
+ });
+ cmyka.data.set([.2,.3,.4,.1,.65]);
+ const report=api.inspectField(cmyka);
+ assert.equal(cmyka.channels,5);
+ assert.equal(cmyka.alphaChannel,4);
+ assert.equal(report.alpha.mean,.65);
+ assert.equal(report.luminance,null);
+ writes.length=0;
+ api.fieldToCanvas(cmyka);
+ const pixel=Array.from(writes.at(-1).data);
+ assert.equal(pixel[3],166);
 });
 
 test("field sets enforce dimensions and typed data integrity",()=>{
