@@ -102,11 +102,11 @@ function lightLeak(ctx,c,p){
  g.addColorStop(1,"hsla("+(h+35)+",95%,35%,0)");
  ctx.save();ctx.globalCompositeOperation="screen";ctx.fillStyle=g;ctx.fillRect(0,0,c.width,c.height);ctx.restore();
 }
-function gate(ctx,source,c,p,seed){
+function gate(ctx,source,c,p,seed,scratch){
  const rng=seeded((p.seed||1)+seed+71),w=c.width,h=c.height;
  if(p.weave>0||p.rotation>0){
-  copyToScratch(source,window.__eliGateScratch||(window.__eliGateScratch=document.createElement("canvas")));
-  const temp=window.__eliGateScratch,dx=(rng()-.5)*p.weave*12,dy=(rng()-.5)*p.weave*10,a=(rng()-.5)*p.rotation;
+  copyToScratch(source,scratch);
+  const temp=scratch,dx=(rng()-.5)*p.weave*12,dy=(rng()-.5)*p.weave*10,a=(rng()-.5)*p.rotation;
   ctx.save();ctx.clearRect(0,0,w,h);ctx.translate(w/2+dx,h/2+dy);ctx.rotate(a);ctx.drawImage(temp,-w/2,-h/2);ctx.restore();
  }
  ctx.save();
@@ -196,8 +196,8 @@ function crt(ctx,source,c,p,scratch){
   const im=getPixels(ctx,c),d=im.data,gamma=Math.max(.2,p.gamma*profile.gamma);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const i=(y*w+x)*4,l0=(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/255,l=Math.pow(clamp(l0),1/gamma);
-   const base=[d[i]/255,d[i+1]/255,d[i+2]/255].map(v=>p.green>0?clamp(v*(1-p.green)+l*[.12,1,.2][[0,1,2][0]]*p.green):clamp(v));
-   if(p.green>0){base[0]=clamp(base[0]);base[1]=clamp(base[1]+l*.18*p.green);base[2]=clamp(base[2]*(1-p.green*.82));}
+   const original=[d[i]/255,d[i+1]/255,d[i+2]/255];
+   const base=original.map((v,k)=>Math.pow(clamp(p.green>0?v*(1-p.green)+l*[.12,1,.2][k]*p.green:v),1/gamma));
    let gains=[1,1,1];
    if(mask.pattern==="grille"){const t=x%3;gains=t===0?[1,.32,.28]:t===1?[.3,1,.32]:[.28,.34,1];}
    else if(mask.pattern==="shadow"){const t=(x+Math.floor(y/2))%3,slot=y%3===0?.78:1;gains=(t===0?[1,.4,.38]:t===1?[.38,1,.42]:[.4,.42,1]).map(v=>v*slot);}
@@ -235,7 +235,7 @@ function applyEffect(type,source,target,p,scratch,seed=1){
   case"film":film(ctx,source,target,scratch,p,seed);break;
   case"bloom":glow(ctx,source,target,scratch,p.threshold,p.intensity,p.radius,p.color);break;
   case"lightLeak":lightLeak(ctx,target,p);break;
-  case"gate":gate(ctx,source,target,p,seed);break;
+  case"gate":gate(ctx,source,target,p,seed,scratch);break;
   case"tape":tape(ctx,source,target,p,seed);break;
   case"sensor":sensor(ctx,source,target,p,seed,scratch);break;
   case"crt":crt(ctx,source,target,p,scratch);break;
