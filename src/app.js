@@ -8,44 +8,74 @@ const uid=()=>"fx-"+Math.random().toString(36).slice(2,10);
 const status=t=>$("#status").textContent=t;
 function loadSource(canvas,name){engine.setSource(canvas);$("#previewFrame").style.aspectRatio=canvas.width+" / "+canvas.height;$("#sourceName").textContent=name;$("#sourceSize").textContent=canvas.width+" × "+canvas.height;$("#previewResolution").textContent=canvas.width+" × "+canvas.height;for(const id of ["sourceCanvas","outputCanvas"]){const c=$("#"+id);c.width=canvas.width;c.height=canvas.height;}$("#sourceCanvas").getContext("2d").drawImage(canvas,0,0);render();}
 function rebuildScene(){if(layers.length)loadSource(composeScene(layers),"SAMPLE SCENE / PATHS CROSSING");}
-function render(){const result=engine.render(chain),c=$("#outputCanvas"),ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);if(result)ctx.drawImage(result,0,0);updatePreviewMode();}
+function render(){
+ const output=$("#outputCanvas"),ctx=output.getContext("2d");
+ try{
+  const result=engine.render(chain);ctx.clearRect(0,0,output.width,output.height);
+  if(result)ctx.drawImage(result,0,0);
+  renderMicroscope();updatePreviewMode();
+ }catch(error){
+  renderMicroscope();status("PROCESS ERROR / "+error.message);
+ }
+}
+function drawMaterialThumbnail(field,canvas){
+ const F=window.ELIFiltersMaterialFields,w=canvas.width,h=canvas.height;
+ const ctx=canvas.getContext("2d"),image=ctx.createImageData(w,h),out=image.data,d=field.data,ch=field.channels;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const sx=Math.min(field.width-1,Math.floor((x+.5)*field.width/w)),sy=Math.min(field.height-1,Math.floor((y+.5)*field.height/h));
+  const i=(sy*field.width+sx)*ch,j=(y*w+x)*4,a=field.alphaChannel===null?1:Math.max(0,Math.min(1,d[i+field.alphaChannel]));
+  for(let k=0;k<3;k++){
+   let value=ch<=2?d[i]:d[i+k];
+   if(field.representation==="negative-density")value=Math.pow(10,-Math.max(0,value));
+   else if(field.representation==="ink-coverage")value=1-Math.max(0,Math.min(1,value));
+   out[j+k]=Math.round(Math.max(0,Math.min(1,F.linearToSrgb(value)))*255);
+  }
+  out[j+3]=Math.round(a*255);
+ }
+ ctx.putImageData(image,0,0);
+}
+function renderMicroscope(){
+ const host=$("#microscopeRows"),state=engine.lastMaterialState,entries=engine.lastMaterialDiagnostics||[];
+ const statusEl=$("#microscopeStatus");
+ if(!state||!entries.length){
+  statusEl.textContent=engine.lastRenderError?"PROCESS FAILED":"NO FIELD DATA";
+  host.innerHTML='<p class="empty-state">Select a physical process recipe to inspect radiance, negative density, paper reflectance and transfer outputs.</p>';
+  return;
+ }
+ statusEl.textContent=entries.filter(x=>x.type!=="source").length+" PROCESSES / "+(entries.every(x=>x.valid)?"NUMERICALLY VALID":"FIELD ERROR");
+ host.replaceChildren();
+ entries.forEach(entry=>{
+  const field=state.fields.get(entry.output),stats=entry.stats,row=document.createElement("article");
+  row.className="microscope-row "+(entry.valid?"":"microscope-invalid");
+  const thumb=document.createElement("canvas");thumb.width=144;thumb.height=88;thumb.className="microscope-thumb";
+  drawMaterialThumbnail(field,thumb);
+  const info=document.createElement("div");info.className="microscope-info";
+  const title=document.createElement("strong");title.textContent=entry.type==="source"?"ORIGINAL INPUT":entry.type.toUpperCase().replace(/-/g," ");
+  const rep=document.createElement("span");rep.className="microscope-representation";rep.textContent=entry.representation;
+  const statsText=document.createElement("small");
+  const lum=stats.luminance,alpha=stats.alpha;
+  const range=stats.channelStats.slice(0,3).map(x=>x.min===null?"—":x.min.toFixed(3)+"…"+x.max.toFixed(3)).join(" / ");
+  statsText.textContent="LUMA "+(lum?.mean===null||!lum?.mean?"—":lum.mean.toFixed(3))+" · RGB "+range+" · ALPHA "+(alpha?.mean===null?"—":alpha.mean.toFixed(3))+" · NON-FINITE "+stats.nonFiniteValues;
+  const transition=document.createElement("small");transition.className="microscope-transition";transition.textContent=entry.input+"  →  "+entry.output;
+  info.append(title,rep,statsText,transition);
+  const stateLabel=document.createElement("span");stateLabel.className="microscope-validity";stateLabel.textContent=entry.valid?"VALID":"INVALID";
+  row.append(thumb,info,stateLabel);host.append(row);
+ });
+}
 function updatePreviewMode(){const wipeEl=$("#sourceWipe"),line=$("#wipeLine"),shownWipe=view==="source"?100:wipe;wipeEl.style.clipPath="inset(0 "+(100-shownWipe)+"% 0 0)";wipeEl.style.display=view==="output"?"none":"block";line.style.display=view==="compare"?"flex":"none";line.style.left=wipe+"%";$("#outputCanvas").style.visibility=view==="source"?"hidden":"visible";$("#previewLabel").textContent=view==="compare"?"SOURCE / OUTPUT WIPE":view.toUpperCase();$("#wipeRange").disabled=view!=="compare";}
 function allLooks(){let saved=[];try{saved=JSON.parse(localStorage.getItem("eli-filters-saved-looks")||"[]");}catch{}return [...LOOKS,...saved];}
 function drawLookPreview(canvas,look){
- const w=canvas.width,h=canvas.height,ctx=canvas.getContext("2d"),p=look.preview||{kind:"portrait",palette:{paper:"#777",ink:"#151515",light:"#ddd",accent:"#444"},seed:1},colors=p.palette||{},kind=p.kind||"portrait";
- const paper=colors.paper||"#777",ink=colors.ink||"#151515",light=colors.light||"#ddd",accent=colors.accent||"#444";
- ctx.fillStyle=paper;ctx.fillRect(0,0,w,h);
- const rng=seeded((Number(p.seed)||1)+((look.id||"").length*29));
- if(kind==="xerox"){
-  ctx.fillStyle=light;ctx.fillRect(w*.08,h*.08,w*.84,h*.84);
-  ctx.strokeStyle=ink;ctx.lineWidth=Math.max(2,w*.03);ctx.strokeRect(w*.13,h*.13,w*.74,h*.74);
-  ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(w*.2,h*.68);ctx.lineTo(w*.42,h*.24);ctx.lineTo(w*.58,h*.58);ctx.lineTo(w*.77,h*.3);ctx.lineTo(w*.8,h*.78);ctx.closePath();ctx.fill();
-  ctx.strokeStyle=ink;ctx.lineWidth=1.3;for(let i=0;i<8;i++){ctx.beginPath();ctx.moveTo(w*(.19+i*.085),h*.19);ctx.lineTo(w*(.25+i*.065),h*.79);ctx.stroke();}
- }else if(kind==="crt"){
-  ctx.fillStyle=ink;ctx.fillRect(w*.07,h*.08,w*.86,h*.84);
-  ctx.strokeStyle=light;ctx.lineWidth=1;ctx.strokeRect(w*.12,h*.14,w*.76,h*.72);
-  ctx.fillStyle=accent;ctx.font="bold "+Math.round(h*.14)+"px monospace";ctx.fillText("EL",w*.19,h*.48);
-  ctx.fillStyle=light;ctx.font=Math.round(h*.07)+"px monospace";ctx.fillText(look.id==="arcade-crt"?"INSERT COIN":"SIGNAL OK",w*.19,h*.64);
-  ctx.fillStyle=accent;for(let y=0;y<h;y+=3)ctx.fillRect(w*.12,y,w*.76,.55);
- }else{
-  ctx.save();
-  if(kind==="camcorder"){ctx.fillStyle="#080a0b";ctx.fillRect(0,0,w,h);ctx.fillStyle=accent;ctx.fillRect(w*.06,h*.12,w*.88,h*.76);ctx.fillStyle=ink;ctx.fillRect(w*.1,h*.16,w*.8,h*.68);ctx.fillStyle=light;ctx.font="bold "+Math.round(h*.09)+"px monospace";ctx.fillText("PLAY ▶",w*.14,h*.25);}
-  if(kind==="negative"||kind==="instant"||kind==="soft-negative"||kind==="portrait"||kind==="halation"){
-   ctx.fillStyle=accent;ctx.fillRect(w*.07,h*.08,w*.86,h*.84);
-   ctx.fillStyle=paper;ctx.beginPath();ctx.ellipse(w*.52,h*.47,w*.22,h*.31,-.25,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle=ink;ctx.beginPath();ctx.arc(w*.51,h*.36,w*.16,Math.PI,Math.PI*2);ctx.fill();
-   ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(w*.53,h*.55,w*.075,h*.14,.1,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle=ink;ctx.beginPath();ctx.moveTo(w*.28,h*.94);ctx.quadraticCurveTo(w*.33,h*.62,w*.51,h*.7);ctx.quadraticCurveTo(w*.77,h*.59,w*.82,h*.94);ctx.fill();
-   if(kind==="halation"){
-    const glow=ctx.createRadialGradient(w*.53,h*.5,1,w*.53,h*.5,w*.47);glow.addColorStop(0,"rgba(255,188,112,.05)");glow.addColorStop(.48,"rgba(255,136,75,.25)");glow.addColorStop(1,"rgba(255,90,56,0)");ctx.globalCompositeOperation="screen";ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
-   }
-  }
-  ctx.restore();
-  if(kind==="camcorder"){ctx.fillStyle=light;ctx.font=Math.round(h*.07)+"px monospace";ctx.fillText("PM  5:50",w*.12,h*.83);ctx.fillText("MAR 05 2025",w*.12,h*.93);}
+ const w=canvas.width,h=canvas.height,ctx=canvas.getContext("2d");
+ if(!engine.source){ctx.fillStyle="#19191d";ctx.fillRect(0,0,w,h);return;}
+ const source=document.createElement("canvas");source.width=w;source.height=h;
+ source.getContext("2d").drawImage(engine.source,0,0,w,h);
+ const previewEngine=new RenderEngine();previewEngine.setSource(source);previewEngine.seed=314;
+ try{
+  const nodes=look.chain.map(([type,params],index)=>({id:"preview-"+index,type,params,enabled:true,seed:params.seed??(index+31)}));
+  const result=previewEngine.render(nodes);ctx.clearRect(0,0,w,h);if(result)ctx.drawImage(result,0,0,w,h);
+ }catch(error){
+  ctx.fillStyle="#171719";ctx.fillRect(0,0,w,h);ctx.fillStyle="#d18a73";ctx.font="10px monospace";ctx.fillText("PREVIEW ERROR",8,18);
  }
- const dust=Math.round(w*h/105);ctx.save();
- for(let i=0;i<dust;i++){ctx.globalAlpha=.05+rng()*.18;ctx.fillStyle=rng()>.5?light:ink;const x=rng()*w,y=rng()*h,s=.35+rng()*1.1;ctx.fillRect(x,y,s,s);}
- ctx.restore();
 }
 function renderLookList(){
  const looks=allLooks(),host=$("#lookList");host.replaceChildren();
@@ -112,7 +142,11 @@ const HENKEI_EFFECT_TYPES={
  exposure:"tone-exposure",lens:"lens-optics",film:"film-emulsion",bloom:"highlight-bloom",
  lightLeak:"light-leak",gate:"gate-weave",tape:"tape-transport",sensor:"sensor-response",
  crt:"crt-display",print:"print-response",osd:"camcorder-osd",halation:"halation",
- diffusion:"optical-diffusion",grime:"surface-grime",xerox:"xerox-transfer"
+ diffusion:"optical-diffusion",grime:"surface-grime",xerox:"xerox-transfer",
+ "optical-halation":"material-optical-halation","crisp-diffusion":"material-crisp-diffusion",
+ "film-develop":"film-development","silver-gelatin-print":"negative-paper-transfer",
+ "digital-to-paper":"digital-paper-transfer","paper-surface":"paper-microstructure",
+ "xerox-generation":"xerographic-generation","scanner-capture":"scanner-capture"
 };
 const HENKEI_EFFECT_STATUS={
  halation:"adapter-required",
