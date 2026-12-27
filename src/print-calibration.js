@@ -40,8 +40,6 @@ function createChart(canvas){
    for(let xx=0;xx<pw;xx++){ctx.fillStyle=xx%8<4?"#000":"#fff";ctx.fillRect(x+xx,y,1,ph);}
   }else if(patch.kind==="slanted-edge"){
    ctx.fillStyle="#fff";ctx.fillRect(x,y,pw,ph);ctx.fillStyle="#000";ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+pw*.52,y);ctx.lineTo(x+pw*.48,y+ph);ctx.lineTo(x,y+ph);ctx.closePath();ctx.fill();
-  }else if(patch.kind==="slanted-edge"){
-   ctx.fillStyle="#fff";ctx.fillRect(x,y,pw,ph);ctx.fillStyle="#000";ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+pw*.52,y);ctx.lineTo(x+pw*.48,y+ph);ctx.lineTo(x,y+ph);ctx.closePath();ctx.fill();
   }else{ctx.fillStyle="rgb("+patch.rgb.join(",")+")";ctx.fillRect(x,y,pw,ph);}
   ctx.strokeStyle="#777";ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,pw-1,ph-1);
   ctx.fillStyle="#111";ctx.font="13px monospace";ctx.fillText(patch.id.toUpperCase(),x+8,y+19);
@@ -94,7 +92,7 @@ function sampleMedian(image,rect,h,channel){
 }
 function sampleMean(image,rect,h,channel){
  let sum=0,count=0;const {width,height,data}=image;
- for(let gy=0;gy<18;gy++)for(let gx=0;gx<18;gx++){
+ for(let gy=0;gy<64;gy++)for(let gx=0;gx<64;gx++){
   const p=project(h,rect.x+rect.width*(gx+.5)/18,rect.y+rect.height*(gy+.5)/18),x=Math.round(p.x),y=Math.round(p.y);
   if(x<0||y<0||x>=width||y>=height)continue;sum+=data[(y*width+x)*4+channel]/255;count++;
  }
@@ -136,7 +134,7 @@ function analyzeScan(image,chart,corners,metadata={}){
  if(!image||!image.data||!Number.isInteger(image.width)||!Number.isInteger(image.height)||image.data.length!==image.width*image.height*4)throw new TypeError("Expected RGBA scan ImageData");
  if(!chart||chart.version!==VERSION||!Array.isArray(chart.patches))throw new TypeError("Unsupported calibration chart");
  const h=homographyFromCorners(corners),measurements=chart.patches.map(patch=>{
-  const rgb=[0,1,2].map(channel=>sampleMedian(image,patch.rect,h,channel));
+  const sampler=patch.id==="fine-lines"?sampleMean:sampleMedian;\n  const rgb=[0,1,2].map(channel=>sampler(image,patch.rect,h,channel));
   return {id:patch.id,reference:patch.rgb.map(v=>v/255),measured:rgb,delta:rgb.map((v,i)=>v-patch.rgb[i]/255)};
  });
  const white=measurements.find(p=>p.id==="paper-white"),black=measurements.find(p=>p.id==="rich-black");
