@@ -18,16 +18,16 @@ The synthetic print chart remains a deterministic software regression fixture. I
 1. Export CAL-01 at its native 1600 × 1200 dimensions.
 2. Print at 100% / actual size. Disable fit-to-page, borderless expansion, driver sharpening, automatic contrast and colour correction where possible.
 3. Record printer/press, process, ink/toner, substrate, print mode, resolution, date and any known driver or RIP settings.
-4. Allow the print to stabilise/dry according to the process. Capture a flat, evenly illuminated scan at 600 ppi or higher, 16-bit RGB/TIFF where possible. Disable scanner auto levels, sharpening, dust removal and colour restoration. Include the entire chart and all four fiducials.
+4. Allow the print to stabilise/dry according to the process. Capture a flat, evenly illuminated scan at 600 ppi or higher. Preserve the scanner's 16-bit TIFF as the archival master; for this browser workflow, also export an 8-bit PNG (preferred) or JPEG measurement copy because native TIFF decoding and 16-bit channel access are not guaranteed by browser image/canvas APIs. Disable scanner auto levels, sharpening, dust removal and colour restoration. Include the entire chart and all four fiducials.
 5. Mark the four fiducial centres on the scan in clockwise order starting top-left. The projective transform rectifies perspective and scale.
 6. Review patch measurements and RMSE. Repeat the capture if fiducials are clipped, patches are contaminated, the scan is unevenly illuminated or the chart has been resized non-uniformly.
 7. Export the JSON calibration record alongside the untouched scan. Keep both as immutable reference evidence.
 
 ## Interpretation
 
-Patch RGB values are scanner-space measurements, not absolute reflectance. A scanner ICC profile and a controlled neutral target are required before interpreting them as device-independent colourimetry. Paper-white gain and neutral bias are useful diagnostics, not a substitute for ICC characterisation. Black optical density is an approximate scanner-derived log density and must be compared only within a consistent capture chain.
+Patch RGB values are browser Canvas readback values (normally sRGB-converted), not raw scanner device values or absolute reflectance. The report records this measurement colour space explicitly. Preserve the original scan and ICC profile; a scanner ICC workflow and controlled neutral target are required before interpreting measurements as device-independent colourimetry. Paper-white gain and neutral bias are useful diagnostics, not a substitute for ICC characterisation. Black optical density is an approximate scanner-derived log density and must be compared only within a consistent capture chain.
 
-The report is not yet an automatic profile fitter. Profile updates should be proposed only after multiple captures, repeatability checks and documented scanner/press conditions. Never average scans from different capture pipelines as if they were interchangeable.
+The report is not yet an automatic profile fitter. Profile updates should be proposed only after multiple captures, repeatability checks and documented scanner/press conditions. Never average scans from different capture pipelines as if they were interchangeable. Browser canvas colour management may transform tagged input into sRGB, so compare only scans decoded through the same browser/capture path unless a controlled colour-managed pipeline is added.
 
 ## Next calibration increments
 
