@@ -50,3 +50,10 @@ Browser local storage is keyed by a bounded sampled fingerprint and dimensions. 
 ## Tests
 
 tests/material-history.test.mjs covers source roots, immutable recipe snapshots, deterministic seeds, branch isolation, non-head append rejection, source mismatch, duplicate IDs, broken parent validation, JSON round-trip and branch lineage. Browser acceptance must additionally confirm pixel-identical replay for the same source and committed recipe.
+
+
+## Preview and source import
+
+The comparison wipe maps pointer coordinates against the contained image viewport, not the preview frame. The viewport is recomputed for the actual source/output dimensions and current responsive frame size, so letterboxing does not skew the divider for portrait or panoramic images. The preview and source canvases share the actual imported image dimensions; output canvas backing dimensions are resized on every source change.
+
+Image import uses browser-native decoding with EXIF orientation normalization where supported and an Image decoder fallback. The imported image is copied into an owned source canvas before the source history fingerprint is calculated. The original owned canvas remains the immutable replay root. A missing MIME type is not by itself treated as a rejection; decoder support is the final check. Large sources are not silently downsampled, though the current typed-field allocator still enforces its 24 MP per-field ceiling.
