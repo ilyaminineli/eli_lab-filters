@@ -137,7 +137,7 @@ function processFilmDevelop(input,p,seed){
  const profile=resolveFilm(p),stops=Number(p.exposureStops??0),exposure=Math.pow(2,Math.max(-6,Math.min(6,stops)));
  const output=createOutputLike(input,"negative-density / "+profile.id,"negative-density","optical-density",{min:0,max:2.5}),src=input.data,d=output.data,w=input.width,h=input.height;
  const rng=seeded(seed),cell=Math.max(1,Math.round(profile.grainScale*Math.max(w,h)/1700)),gw=Math.ceil(w/cell),gh=Math.ceil(h/cell);
- const grids=Array.from({length:3},(_,c)=>makeNoiseGrid(gw,gh,seeded(seed+101+c*211)));
+ const commonGrain=makeNoiseGrid(gw,gh,seeded(seed+53)),grids=Array.from({length:3},(_,c)=>makeNoiseGrid(gw,gh,seeded(seed+101+c*211)));
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=(y*w+x)*4;
   const sceneLuma=.2126*src[i]+.7152*src[i+1]+.0722*src[i+2];
@@ -147,13 +147,13 @@ function processFilmDevelop(input,p,seed){
    const toeLift=profile.toe*(1-response)*(1-response)*.12;
    const shoulderCompression=profile.shoulder*response*response*.08;
    const grainBand=.32+.68*4*response*(1-response);
-   const coarse=noiseAt(grids[c],x,y,w,h)*profile.grainRms*grainBand;
+   const coarse=(noiseAt(grids[c],x,y,w,h)*.72+noiseAt(commonGrain,x,y,w,h)*.28)*profile.grainRms*grainBand;
    const fine=(rng()-.5)*profile.grainRms*.22*grainBand;
    d[i+c]=Math.max(0,profile.baseFog[c]+profile.maxDensity[c]*response+toeLift-shoulderCompression+coarse+fine);
   }
   d[i+3]=src[i+3];
  }
- output.metadata={operator:"sensitometric-negative-development",profile:profile.id,seed,exposureStops:stops};
+ output.metadata={operator:"sensitometric-negative-development",profile:profile.id,seed,exposureStops:stops,grainModel:"correlated-channel-field",grainCorrelation:.28};
  return output;
 }
 function resolvePaper(p){return resolveProfile(P.PAPER_MATERIALS,p.paperProfile,p.__profileSnapshots?.paperProfile);}
@@ -256,9 +256,9 @@ function processPaperSurface(input,p,seed){
   const low=noiseAt(fibre,x,y,w,h),high=noiseAt(tooth,x,y,w,h);
   const directional=Math.sin((x*.31+y*.07)+low*2.1)*fiberAmount*.24;
   const surface=low*fiberAmount+high*roughness*.34+directional+(rng()-.5)*roughness*.15;
-  for(let c=0;c<3;c++)d[i+c]=clamp(d[i+c]*(1+surface));
+  for(let c=0;c<3;c++)d[i+c]=clamp(d[i+c]*(1+surface+microRelief)*glossMod);
  }
- output.metadata=Object.assign({},output.metadata,{operator:"paper-surface-microstructure",profile:profile.id,seed});
+ output.metadata=Object.assign({},output.metadata,{operator:"paper-surface-microstructure",profile:profile.id,seed,relief:Number(profile.surfaceRelief??.12),fibreDirection:Number(profile.fibreDirection??.22),gloss:Number(profile.gloss??0)});
  return output;
 }
 function blurSingleChannel(data,width,height,sigma){
@@ -296,7 +296,7 @@ function processInkSeparation(input,p,seed){
   d[j]=clamp(cyan-black);d[j+1]=clamp(magenta-black);d[j+2]=clamp(yellow-black);
   d[j+3]=clamp(black);d[j+4]=src[i+3];
  }
- output.metadata={operator:"subtractive-colour-separation",blackGeneration,seed};
+ output.metadata={operator:"subtractive-colour-separation",blackGeneration,seed,plates:[{id:"cyan",name:"Cyan",ink:[0,1,1]},{id:"magenta",name:"Magenta",ink:[1,0,1]},{id:"yellow",name:"Yellow",ink:[1,1,0]},{id:"black",name:"Black",ink:[.04,.04,.04]}]};
  return output;
 }
 function processSpotColourSeparation(input,p,seed){
