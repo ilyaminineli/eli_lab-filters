@@ -1,11 +1,12 @@
 (function(global){
 const LOOKS = [
- {id:"analog-portrait",name:"ANALOG LOOKS",type:"FILM",description:"Warm daylight negative / layered portrait",chain:[
-  ["exposure",{brightness:1.02,contrast:1.12,saturation:1.12}],
-  ["lens",{profile:1,distortion:0.035,chromatic:0.65,vignette:0.36,softness:0.08}],
-  ["film",{stock:1,grain:0.2,grainSize:0.32,chromaGrain:0.12,halation:0.42,toe:0.17,shoulder:0.28,temperature:0.13,tint:0.03,fade:0.04,crossProcess:0.08}],
-  ["lightLeak",{amount:0.16,x:0.08,y:0.12,size:0.7,hue:18,softness:0.85}],
-  ["gate",{weave:0.08,rotation:0.025,dust:0.1,scratches:0.05,seed:14}]
+ {id:"analog-portrait",name:"35MM NEGATIVE / RC GLOSS",type:"FILM → PRINT",description:"Daylight colour-negative exposure, developed density and resin-coated print",chain:[
+  ["optical-halation",{opticalProfile:0,threshold:0.78,strength:0.16,radius:11}],
+  ["crisp-diffusion",{radius:2.2,strength:0.07,clarity:0.035,highlightProtect:0.58}],
+  ["film-develop",{filmProfile:0,exposureStops:0.12}],
+  ["silver-gelatin-print",{paperProfile:0,exposureStops:0}],
+  ["paper-surface",{paperProfile:0,strength:0.22,seed:1401}],
+  ["scanner-capture",{redGain:1.015,greenGain:1,blueGain:.975,exposureStops:0,sensorNoise:.002}]
  ]},
  {id:"camcorder-night",name:"NIGHT CAMCORDER",type:"TAPE",description:"Low-light NTSC home video",chain:[
   ["exposure",{brightness:0.92,contrast:1.2,saturation:0.86}],
@@ -19,16 +20,19 @@ const LOOKS = [
   ["crt",{displayProfile:0,maskPattern:0,curvature:0.075,scanlines:0.48,mask:0.44,beam:0.42,bloom:0.28,phosphor:0.82,green:0.96,gamma:1.08}],
   ["film",{stock:0,grain:0.045,grainSize:0.18,chromaGrain:0,halation:0.05,toe:0.08,shoulder:0.16,temperature:0,tint:0,fade:0,crossProcess:0}]
  ]},
- {id:"expired-35mm",name:"EXPIRED 35MM",type:"FILM",description:"Faded consumer colour negative / aged print",chain:[
-  ["exposure",{brightness:1.03,contrast:0.9,saturation:1.22}],
-  ["film",{stock:5,grain:0.34,grainSize:0.62,chromaGrain:0.3,halation:0.25,toe:0.27,shoulder:0.36,temperature:0.19,tint:-0.08,fade:0.16,crossProcess:0.3}],
-  ["print",{paper:0.18,dotGain:0.08,inkDensity:0.18,edgeDarkening:0.16}],
-  ["gate",{weave:0.12,rotation:0.035,dust:0.17,scratches:0.12,seed:81}]
+ {id:"expired-35mm",name:"EXPIRED C41 / WARM FIBRE PRINT",type:"FILM → PAPER",description:"Raised base fog, uneven colour sensitivity and warm fibre-paper transfer",chain:[
+  ["optical-halation",{opticalProfile:1,threshold:0.72,strength:0.22,radius:16}],
+  ["film-develop",{filmProfile:2,exposureStops:-0.18}],
+  ["silver-gelatin-print",{paperProfile:1,exposureStops:-0.15}],
+  ["paper-surface",{paperProfile:1,strength:0.72,seed:8181}],
+  ["scanner-capture",{redGain:1.035,greenGain:1,blueGain:.94,exposureStops:0,sensorNoise:.006}]
  ]},
- {id:"instant-print",name:"INSTANT PRINT",type:"PRINT",description:"Dye diffusion / warm paper surface",chain:[
-  ["exposure",{brightness:1.02,contrast:0.94,saturation:0.82}],
-  ["film",{stock:4,grain:0.13,grainSize:0.7,chromaGrain:0.08,halation:0.14,toe:0.22,shoulder:0.32,temperature:0.1,tint:0.04,fade:0.12,crossProcess:0.04}],
-  ["print",{paper:0.4,dotGain:0.04,inkDensity:0.1,edgeDarkening:0.32}]
+ {id:"instant-print",name:"INTEGRAL FILM / INSTANT PRINT",type:"INSTANT",description:"Integral colour-film response with warm polymer-paper surface and optical capture",chain:[
+  ["optical-halation",{opticalProfile:2,threshold:0.79,strength:0.1,radius:8}],
+  ["film-develop",{filmProfile:4,exposureStops:0.08}],
+  ["silver-gelatin-print",{paperProfile:0,exposureStops:0.12}],
+  ["paper-surface",{paperProfile:2,strength:0.46,seed:412}],
+  ["scanner-capture",{redGain:1.025,greenGain:1,blueGain:.955,exposureStops:0,sensorNoise:.004}]
  ]},
  {id:"pal-home-video",name:"PAL HOME VIDEO",type:"TAPE",description:"Soft PAL chroma / unstable consumer recording",chain:[
   ["exposure",{brightness:1.04,contrast:0.96,saturation:0.94}],
@@ -40,27 +44,26 @@ const LOOKS = [
   ["exposure",{brightness:1.06,contrast:1.2,saturation:1.08}],
   ["crt",{displayProfile:2,maskPattern:2,curvature:0.11,scanlines:0.62,mask:0.58,beam:0.62,bloom:0.4,phosphor:0.94,green:0,gamma:0.96}]
  ]},
- {id:"halation-scan",name:"HALATION / DARK SCAN",type:"OPTICAL",description:"Warm highlight spill, crisp diffusion and dirty grain",chain:[
-  ["exposure",{brightness:0.9,contrast:1.22,saturation:0.88}],
-  ["lens",{profile:1,distortion:0.006,chromatic:0.32,vignette:0.46,softness:0.035}],
-  ["halation",{threshold:0.55,strength:0.58,radius:20,warmth:0.78}],
-  ["diffusion",{radius:2.1,softness:0.16,clarity:0.1,highlightProtect:0.42}],
-  ["film",{stock:2,grain:0.28,grainSize:0.34,chromaGrain:0.14,halation:0,toe:0.13,shoulder:0.22,temperature:0.04,tint:0.01,fade:0.02,crossProcess:0.04}],
-  ["grime",{strength:0.64,fineNoise:0.32,mottle:0.42,dust:0.42,fibers:0.26,smudges:0.28,scratches:0.16,edgeWear:0.22,seed:214}]
+ {id:"halation-scan",name:"OPTICAL HALATION / NEGATIVE SCAN",type:"OPTICAL → FILM",description:"Linear-light highlight extraction, multi-scale scatter and photographic negative development",chain:[
+  ["optical-halation",{opticalProfile:1,threshold:0.68,strength:0.42,radius:17}],
+  ["crisp-diffusion",{radius:2.8,strength:0.115,clarity:0.07,highlightProtect:0.62}],
+  ["film-develop",{filmProfile:1,exposureStops:0.02}],
+  ["silver-gelatin-print",{paperProfile:0,exposureStops:-0.05}],
+  ["paper-surface",{paperProfile:0,strength:0.18,seed:214}],
+  ["scanner-capture",{redGain:1.025,greenGain:1,blueGain:.96,exposureStops:0,sensorNoise:.003}]
  ]},
- {id:"xerox-dirty-paper",name:"XEROX / DIRTY PAPER",type:"PRINT",description:"Toner contours, cloudy paper, fibres and worn edges",chain:[
-  ["exposure",{brightness:1.02,contrast:1.22,saturation:0.35}],
-  ["xerox",{threshold:0.52,contrast:1.82,posterize:0.82,edgeInk:0.72,halftone:0.22,paperTint:0.56,inkDensity:0.94}],
-  ["diffusion",{radius:1.35,softness:0.065,clarity:0.035,highlightProtect:0.12}],
-  ["grime",{strength:0.58,fineNoise:0.36,mottle:0.78,dust:0.44,fibers:0.46,smudges:0.58,scratches:0.22,edgeWear:0.68,seed:51}]
+ {id:"xerox-dirty-paper",name:"XEROX / THIRD-GENERATION COPY",type:"REPROGRAPHY",description:"Direct print transfer, cumulative toner spread, background fog and scanner recapture",chain:[
+  ["digital-to-paper",{paperProfile:4,exposureStops:0,gamma:1.04,inkDensity:.96}],
+  ["paper-surface",{paperProfile:4,strength:.28,seed:510}],
+  ["xerox-generation",{machineProfile:0,paperProfile:4,generations:3}],
+  ["scanner-capture",{redGain:1.01,greenGain:1,blueGain:.965,exposureStops:0,sensorNoise:.012}]
  ]},
- {id:"soft-dirty-negative",name:"SOFT / DIRTY NEGATIVE",type:"FILM",description:"Gentle lens softness with retained detail and restrained halation",chain:[
-  ["exposure",{brightness:0.98,contrast:1.04,saturation:0.98}],
-  ["lens",{profile:1,distortion:0.012,chromatic:0.45,vignette:0.3,softness:0.12}],
-  ["halation",{threshold:0.68,strength:0.3,radius:13,warmth:0.52}],
-  ["diffusion",{radius:3,softness:0.22,clarity:0.15,highlightProtect:0.46}],
-  ["film",{stock:0,grain:0.16,grainSize:0.42,chromaGrain:0.08,halation:0,toe:0.14,shoulder:0.2,temperature:0.02,tint:0.01,fade:0.03,crossProcess:0}],
-  ["grime",{strength:0.4,fineNoise:0.2,mottle:0.3,dust:0.18,fibers:0.1,smudges:0.28,scratches:0.06,edgeWear:0.14,seed:93}]
+ {id:"soft-dirty-negative",name:"SILVER GELATIN / MATTE COTTON",type:"MONOCHROME PRINT",description:"Panchromatic negative, fibre-based paper response and scanned surface structure",chain:[
+  ["crisp-diffusion",{radius:2.4,strength:.065,clarity:.08,highlightProtect:.68}],
+  ["film-develop",{filmProfile:5,exposureStops:-.08}],
+  ["silver-gelatin-print",{paperProfile:2,exposureStops:-.12}],
+  ["paper-surface",{paperProfile:2,strength:.86,seed:9303}],
+  ["scanner-capture",{redGain:1.015,greenGain:1,blueGain:.97,exposureStops:0,sensorNoise:.006}]
  ]}
 ];
 const LOOK_PREVIEWS={
@@ -84,6 +87,14 @@ for(const look of LOOKS)look.preview=makeLookPreview(look);
 const range=(min,max,step=0.01)=>[min,max,step];
 const choice=options=>({type:"select",options});
 const EFFECTS = {
+ "optical-halation":{name:"Optical Halation",family:"OPTICS",domain:"material",defaults:{opticalProfile:0,threshold:.74,strength:.28,radius:13},controls:{opticalProfile:choice(["Coated spherical","Uncoated vintage","Weak diffusion filter"]),threshold:range(.35,.98,.01),strength:range(0,1,.01),radius:range(1,48,1)}},
+ "crisp-diffusion":{name:"Crisp Optical Diffusion",family:"OPTICS",domain:"material",defaults:{radius:2.2,strength:.1,clarity:.06,highlightProtect:.5},controls:{radius:range(.25,12,.25),strength:range(0,.5,.005),clarity:range(0,.3,.005),highlightProtect:range(0,1,.01)}},
+ "film-develop":{name:"Film Exposure / Development",family:"PHOTOCHEMISTRY",domain:"material",defaults:{filmProfile:0,exposureStops:0},controls:{filmProfile:choice(["Daylight colour negative / 250D-inspired","Tungsten colour negative / 500T-inspired","Expired consumer colour negative","Daylight reversal / E-6-inspired","Integral instant colour","Panchromatic silver-gelatin negative"]),exposureStops:range(-3,3,.05)}},
+ "silver-gelatin-print":{name:"Negative → Paper Transfer",family:"PHOTOCHEMISTRY",domain:"material",defaults:{paperProfile:0,exposureStops:0},controls:{paperProfile:choice(["Resin-coated colour gloss","Warm fibre-based silver gelatin","Matte cotton rag","Uncoated newsprint","Warm office copier stock"]),exposureStops:range(-3,3,.05)}},
+ "digital-to-paper":{name:"Digital / Toner-to-Paper Transfer",family:"REPROGRAPHY",domain:"material",defaults:{paperProfile:4,exposureStops:0,gamma:1.12,inkDensity:.94},controls:{paperProfile:choice(["Resin-coated colour gloss","Warm fibre-based silver gelatin","Matte cotton rag","Uncoated newsprint","Warm office copier stock"]),exposureStops:range(-2,2,.05),gamma:range(.5,2,.02),inkDensity:range(.2,1,.01)}},
+ "paper-surface":{name:"Paper Fibre / Surface Tooth",family:"SURFACE",domain:"material",defaults:{paperProfile:0,strength:.4,seed:31},controls:{paperProfile:choice(["Resin-coated colour gloss","Warm fibre-based silver gelatin","Matte cotton rag","Uncoated newsprint","Warm office copier stock"]),strength:range(0,1,.01),seed:range(1,99999,1)}},
+ "xerox-generation":{name:"Xerographic Generation",family:"REPROGRAPHY",domain:"material",defaults:{machineProfile:0,paperProfile:4,generations:2},controls:{machineProfile:choice(["Office copier / first generation","Office copier / second generation","Low-cost copy shop"]),paperProfile:choice(["Resin-coated colour gloss","Warm fibre-based silver gelatin","Matte cotton rag","Uncoated newsprint","Warm office copier stock"]),generations:range(1,6,1)}},
+ "scanner-capture":{name:"Flatbed Scanner Capture",family:"CAPTURE",domain:"material",defaults:{redGain:1.01,greenGain:1,blueGain:.97,exposureStops:0,sensorNoise:.004},controls:{redGain:range(.8,1.2,.005),greenGain:range(.8,1.2,.005),blueGain:range(.8,1.2,.005),exposureStops:range(-2,2,.05),sensorNoise:range(0,.08,.001)}},
  exposure:{name:"Exposure / Tone",family:"PHOTO",defaults:{brightness:1,contrast:1,saturation:1},controls:{brightness:range(0.3,1.8),contrast:range(0.3,2.2),saturation:range(0,2.2)}},
  lens:{name:"Lens & Chromatic Optics",family:"OPTICS",defaults:{profile:0,distortion:0,chromatic:0,vignette:0,softness:0},controls:{profile:choice(["Neutral / modern","Vintage spherical","Anamorphic","Portrait swirl","Wide-angle / edge stretch"]),distortion:range(-0.18,0.18,0.002),chromatic:range(0,3,0.05),vignette:range(0,1),softness:range(0,1)}},
  film:{name:"Film Emulsion",family:"FILM",defaults:{stock:0,grain:0.15,grainSize:0.35,chromaGrain:0.08,halation:0,toe:0.15,shoulder:0.2,temperature:0,tint:0,fade:0,crossProcess:0},controls:{stock:choice(["Neutral negative","Daylight negative / 250D inspired","Tungsten negative / 500T inspired","Colour reversal / E-100 inspired","Portrait negative / 400H inspired","Faded consumer colour"]),grain:range(0,1),grainSize:range(0,1),chromaGrain:range(0,1),halation:range(0,1),toe:range(0,0.6),shoulder:range(0,0.7),temperature:range(-0.5,0.5),tint:range(-0.5,0.5),fade:range(0,0.7),crossProcess:range(0,1)}},
