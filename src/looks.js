@@ -1,4 +1,5 @@
-export const LOOKS = [
+(function(global){
+const LOOKS = [
  {id:"analog-portrait",name:"ANALOG LOOKS",type:"FILM",description:"Warm colour negative / layered portrait",chain:[
   ["exposure",{brightness:1.02,contrast:1.12,saturation:1.12}],
   ["lens",{distortion:0.035,chromatic:0.65,vignette:0.36,softness:0.08}],
@@ -30,7 +31,7 @@ export const LOOKS = [
  ]}
 ];
 const range=(min,max,step=0.01)=>[min,max,step];
-export const EFFECTS = {
+const EFFECTS = {
  exposure:{name:"Exposure / Tone",family:"PHOTO",defaults:{brightness:1,contrast:1,saturation:1},controls:{brightness:range(0.3,1.8),contrast:range(0.3,2.2),saturation:range(0,2.2)}},
  lens:{name:"Lens & Chromatic Optics",family:"OPTICS",defaults:{distortion:0,chromatic:0,vignette:0,softness:0},controls:{distortion:range(-0.18,0.18,0.002),chromatic:range(0,3,0.05),vignette:range(0,1),softness:range(0,1)}},
  film:{name:"Film Emulsion",family:"FILM",defaults:{grain:0.15,grainSize:0.35,chromaGrain:0.08,halation:0,toe:0.15,shoulder:0.2,temperature:0,tint:0,fade:0,crossProcess:0},controls:{grain:range(0,1),grainSize:range(0,1),chromaGrain:range(0,1),halation:range(0,1),toe:range(0,0.6),shoulder:range(0,0.7),temperature:range(-0.5,0.5),tint:range(-0.5,0.5),fade:range(0,0.7),crossProcess:range(0,1)}},
@@ -43,3 +44,5 @@ export const EFFECTS = {
  print:{name:"Photographic Print",family:"PRINT",defaults:{paper:0,dotGain:0,inkDensity:0,edgeDarkening:0},controls:{paper:range(0,1),dotGain:range(0,1),inkDensity:range(0,1),edgeDarkening:range(0,1)}},
  osd:{name:"Camcorder OSD",family:"OVERLAY",defaults:{enabled:true,opacity:0.9,style:0},controls:{opacity:range(0,1),style:range(0,2,1)}}
 };
+global.ELIFiltersCatalog={LOOKS,EFFECTS};
+})(window);
