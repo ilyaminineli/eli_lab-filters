@@ -1,0 +1,127 @@
+{
+  "id": "eli-lab-print-reference-chart",
+  "version": 1,
+  "description": "Synthetic CMYK calibration chart: substrate white, rich black, process primaries, secondaries, neutral ramp, fine screen detail and a hard edge.",
+  "width": 128,
+  "height": 96,
+  "columns": 4,
+  "rows": 3,
+  "patches": [
+    {
+      "id": "paper-white",
+      "rgb": [
+        255,
+        255,
+        255
+      ]
+    },
+    {
+      "id": "rich-black",
+      "rgb": [
+        28,
+        28,
+        28
+      ]
+    },
+    {
+      "id": "cyan-solid",
+      "rgb": [
+        0,
+        255,
+        255
+      ]
+    },
+    {
+      "id": "magenta-solid",
+      "rgb": [
+        255,
+        0,
+        255
+      ]
+    },
+    {
+      "id": "yellow-solid",
+      "rgb": [
+        255,
+        255,
+        0
+      ]
+    },
+    {
+      "id": "red-overprint",
+      "rgb": [
+        255,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "green-overprint",
+      "rgb": [
+        0,
+        255,
+        0
+      ]
+    },
+    {
+      "id": "blue-overprint",
+      "rgb": [
+        0,
+        0,
+        255
+      ]
+    },
+    {
+      "id": "mid-neutral",
+      "rgb": [
+        128,
+        128,
+        128
+      ]
+    },
+    {
+      "id": "fine-lines",
+      "pattern": "alternating-bars",
+      "rgb": [
+        0,
+        0,
+        0
+      ],
+      "alternate": [
+        255,
+        255,
+        255
+      ],
+      "period": 4
+    },
+    {
+      "id": "hard-edge",
+      "pattern": "vertical-half",
+      "rgb": [
+        0,
+        0,
+        0
+      ],
+      "alternate": [
+        255,
+        255,
+        255
+      ]
+    },
+    {
+      "id": "light-neutral",
+      "rgb": [
+        205,
+        205,
+        205
+      ]
+    }
+  ],
+  "referenceChecks": {
+    "plateTolerance": 0.04,
+    "whitePlateMaximum": 0.04,
+    "richBlackKMinimum": 0.55,
+    "screenVarianceMinimum": 0.002,
+    "edgeWindowPixels": 3
+  }
+}
