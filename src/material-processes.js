@@ -262,31 +262,71 @@ function processXerox(input,p,seed){
  if(input.representation!=="paper-reflectance")throw new TypeError("Xerox generation requires paper-reflectance");
  const machine=resolveProfile(P.XEROX_MACHINES,p.machineProfile);
  const paper=resolvePaper({paperProfile:p.paperProfile||"office-copier"});
- let current=F.cloneField(input,"xerox-source"),w=input.width,h=input.height;
- const generations=Math.max(1,Math.min(6,Math.round(p.generations??2))),rng=seeded(seed);
+ let current=F.cloneField(input,"xerox-source");
+ const w=input.width,h=input.height,generations=Math.max(1,Math.min(6,Math.round(p.generations??2)));
+ const rng=seeded(seed),history=[],scale=Math.min(1,512/Math.max(w,h));
+ const sw=Math.max(1,Math.round(w*scale)),sh=Math.max(1,Math.round(h*scale));
+ const scannerSigma=Math.max(.25,(1-machine.scanMtf)*2.1*scale);
+ const tonerSigma=Math.max(.25,(.28+machine.edgeSpread*.5)*scale);
+ const dilationRadius=machine.edgeSpread*1.4*scale;
  for(let generation=0;generation<generations;generation++){
-  const source=current.data,coverage=new Float32Array(w*h),next=F.cloneField(current,"xerox-generation-"+(generation+1));
+  const source=current.data,next=F.cloneField(current,"xerox-generation-"+(generation+1));
+  const coverage=new Float32Array(w*h),densitySmall=new Float32Array(sw*sh),lineShift=new Float32Array(h),lineExposure=new Float32Array(h);
+  const generationSeed=(seed+generation*7919)>>>0,lineRng=seeded(generationSeed+211);
+  let sourceDensitySum=0;
+  for(let y=0;y<h;y++){
+   lineShift[y]=Math.sin(y*.017+generationSeed*.013)*machine.registration*.55+(lineRng()-.5)*machine.registration*.35;
+   lineExposure[y]=1+(lineRng()-.5)*machine.noise*.35;
+  }
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-   const i=(y*w+x)*4,luma=.2126*source[i]+.7152*source[i+1]+.0722*source[i+2];
-   const density=-Math.log10(Math.max(.008,luma));
-   const exposed=smoothstep(machine.threshold-.055,machine.threshold+.055,density*machine.gain);
+   const sx=x+lineShift[y];
+   const r=samplePlane(source,w,h,4,sx,y,0),g=samplePlane(source,w,h,4,sx,y,1),b=samplePlane(source,w,h,4,sx,y,2);
+   const luma=Math.max(.008,.2126*r+.7152*g+.0722*b),density=-Math.log10(luma);
+   sourceDensitySum+=density;
+   const exposed=smoothstep(machine.threshold-.055,machine.threshold+.055,density*machine.gain*lineExposure[y]);
    coverage[y*w+x]=clamp(exposed+machine.backgroundLift);
   }
-  const scale=Math.min(1,480/Math.max(w,h)),sw=Math.max(1,Math.round(w*scale)),sh=Math.max(1,Math.round(h*scale)),small=new Float32Array(sw*sh);
-  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++)small[y*sw+x]=coverage[Math.min(h-1,Math.floor(y/scale))*w+Math.min(w-1,Math.floor(x/scale))];
-  const spread=blurSingleChannel(small,sw,sh,Math.max(.5,machine.edgeSpread*3*scale));
+  // Scanner optical MTF filters the paper image before the copier resolves toner coverage.
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){
+   const sx=Math.min(w-1,Math.floor((x+.5)*w/sw)),sy=Math.min(h-1,Math.floor((y+.5)*h/sh));
+   densitySmall[y*sw+x]=coverage[sy*w+sx];
+  }
+  const scanned=blurSingleChannel(densitySmall,sw,sh,scannerSigma);
+  // Toner deposition expands coverage at edges before fusing; retain soft edge transfer afterward.
+  const dilated=dilateSingleChannel(scanned,sw,sh,dilationRadius),grown=new Float32Array(sw*sh);
+  let coverageSum=0;
+  for(let i=0;i<grown.length;i++){
+   grown[i]=clamp(scanned[i]+(dilated[i]-scanned[i])*machine.edgeSpread);
+   coverageSum+=grown[i];
+  }
+  const softened=blurSingleChannel(grown,sw,sh,tonerSigma);
+  let minReflectance=Infinity,maxReflectance=-Infinity,reflectanceSum=0;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-   const i=(y*w+x)*4,coverage0=coverage[y*w+x],blurred=samplePlane(spread,sw,sh,1,(x+.5)*sw/w-.5,(y+.5)*sh/h-.5,0);
-   const toner=clamp(coverage0+(blurred-coverage0)*machine.edgeSpread);
-   const localNoise=(rng()-.5)*machine.noise;
-   for(let c=0;c<3;c++){
-    const white=paper.whitePoint[c],base=(1-machine.backgroundLift*.42)*white;
-    const density=clamp(toner*machine.tonerDensity+localNoise);
-    next.data[i+c]=clamp(base*(1-density));
+   const i=(y*w+x)*4,tx=(x+.5)*sw/w-.5,ty=(y+.5)*sh/h-.5;
+   const toner=clamp(samplePlane(softened,sw,sh,1,tx,ty,0));
+   const localNoise=(rng()-.5)*machine.noise+(lineExposure[y]-1)*.22;
+   for(let channel=0;channel<3;channel++){
+    const white=paper.whitePoint[channel],base=(1-machine.backgroundLift*.42)*white;
+    const tonerDensity=clamp(toner*machine.tonerDensity+localNoise);
+    const reflectance=clamp(base*(1-tonerDensity));
+    next.data[i+channel]=reflectance;
+    minReflectance=Math.min(minReflectance,reflectance);
+    maxReflectance=Math.max(maxReflectance,reflectance);
+    reflectanceSum+=reflectance;
    }
    next.data[i+3]=source[i+3];
   }
-  next.metadata={operator:"xerographic-transfer",profile:machine.id,generation:generation+1,seed:seed+generation};
+  history.push({
+   generation:generation+1,seed:generationSeed,scannerMtf:machine.scanMtf,
+   scannerSigmaFullResolution:scannerSigma/scale,registrationAmplitudePx:machine.registration,
+   meanInputOpticalDensity:sourceDensitySum/(w*h),meanTonerCoverage:coverageSum/grown.length,
+   outputReflectance:{min:minReflectance,max:maxReflectance,mean:reflectanceSum/(w*h*3)}
+  });
+  next.metadata={
+   operator:"xerographic-transfer",profile:machine.id,generation:generation+1,seed:generationSeed,
+   scannerMtf:machine.scanMtf,registrationAmplitudePx:machine.registration,
+   edgeSpread:machine.edgeSpread,generationHistory:history.slice()
+  };
   current=next;
  }
  return current;
