@@ -28,9 +28,10 @@ class RenderEngine{
    materialState=null;
   };
   for(const node of chain){
-   const spec=EFFECTS[node.type];
+   const migrated=window.ELIFiltersRegistry?.migrateNode(node)||node;
+   const spec=EFFECTS[migrated.type];
    if(!node.enabled||!spec)continue;
-   const params=Object.assign({},spec.defaults,node.params||{});
+   const params=Object.assign({},spec.defaults,migrated.params||{});
    if(spec.domain==="material"){
     if(!materialState)materialState=Material.createStateFromCanvas(input,{retainAllFields:false,microscopeMaxSide:384});
     try{Material.applyMaterialProcess(materialState,Object.assign({},migrated,{parameters:params,seed:node.seed??this.seed+pass*97}));}
