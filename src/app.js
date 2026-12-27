@@ -140,10 +140,9 @@ $("#importLook").onchange=e=>{
   try{
    const data=JSON.parse(String(reader.result));
    if(data.format!=="ELI_LOOK"||data.formatVersion!==1||!Array.isArray(data.effects))throw new Error("Unsupported ELI_LOOK document");
-   const imported=data.effects.map((effect,index)=>{
-    if(!EFFECTS[effect.type])throw new Error("Unsupported effect type: "+effect.type);
-    return {id:uid(),type:effect.type,enabled:effect.enabled!==false,params:Object.assign({},EFFECTS[effect.type].defaults,clone(effect.parameters||{}))};
-   });
+   const unsupported=(data.effects||[]).filter(effect=>!EFFECTS[effect.type]);
+   if(unsupported.length)throw new Error("Unsupported FILTERS effect types: "+unsupported.map(x=>x.type).join(", "));
+   const imported=data.effects.map(effect=>({id:uid(),type:effect.type,enabled:effect.enabled!==false,params:Object.assign({},EFFECTS[effect.type].defaults,clone(effect.parameters||{}))}));
    chain=imported;selected=chain[0]?.id||null;renderStack();renderInspector();render();status("LOOK IMPORTED / "+data.name);
   }catch(error){status("LOOK IMPORT FAILED / "+error.message);}
   e.target.value="";
