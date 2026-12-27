@@ -238,7 +238,7 @@ function processScannerCapture(input,p,seed){
   for(let c=0;c<3;c++){
    const grain=(rng()-.5)*clamp(p.sensorNoise??.008);
    const reflected=clamp(source[i+c]*gains[c]*exposure+grain);
-   d[i+c]=F.srgbToLinear(reflected);
+   d[i+c]=reflected;
   }
   d[i+3]=source[i+3];
  }
