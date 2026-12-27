@@ -1,12 +1,61 @@
 const {LOOKS,EFFECTS}=window.ELIFiltersCatalog;
 const {RenderEngine,seeded}=window.ELIFiltersEngine;
 const {createSampleScene,composeScene}=window.ELIFiltersScene;
+const History=window.ELIFiltersMaterialHistory;
 const $=s=>document.querySelector(s),engine=new RenderEngine();
 let chain=[],selected=null,view="compare",wipe=42,layers=[];
+let rootSourceCanvas=null,baseCanvas=null,history=null,compareLabel="ORIGINAL SOURCE";
 const clone=v=>JSON.parse(JSON.stringify(v));
 const uid=()=>"fx-"+Math.random().toString(36).slice(2,10);
 const status=t=>$("#status").textContent=t;
-function loadSource(canvas,name){engine.setSource(canvas);$("#previewFrame").style.aspectRatio=canvas.width+" / "+canvas.height;$("#sourceName").textContent=name;$("#sourceSize").textContent=canvas.width+" × "+canvas.height;$("#previewResolution").textContent=canvas.width+" × "+canvas.height;for(const id of ["sourceCanvas","outputCanvas"]){const c=$("#"+id);c.width=canvas.width;c.height=canvas.height;}$("#sourceCanvas").getContext("2d").drawImage(canvas,0,0);render();renderLookList();}
+function historyStorageKey(){return history?"eli-filters-material-history:"+history.source.fingerprint:null;}
+function persistHistory(){
+ if(!history)return;
+ try{localStorage.setItem(historyStorageKey(),JSON.stringify(History.serializeHistory(history)));}catch(error){status("HISTORY NOT SAVED / "+error.message);}
+}
+function setCompareCanvas(canvas,label){
+ compareLabel=label||"HISTORICAL ARTIFACT";
+ const target=$("#sourceCanvas");target.width=canvas.width;target.height=canvas.height;
+ target.getContext("2d").clearRect(0,0,target.width,target.height);target.getContext("2d").drawImage(canvas,0,0);
+ $("#previewLabel").textContent=view==="compare"?"COMPARE / "+compareLabel:"COMPARE BASE / "+compareLabel;
+}
+function sourceHistory(source,name){
+ const fingerprint=History.fingerprintCanvas(source),fresh=History.createHistory({fingerprint,width:source.width,height:source.height,name});
+ try{
+  const stored=localStorage.getItem("eli-filters-material-history:"+fingerprint);
+  if(stored)return History.validateDocument(JSON.parse(stored),fingerprint,source.width,source.height);
+ }catch(error){status("HISTORY RECOVERY FAILED / "+error.message);}
+ return fresh;
+}
+function recipeNodes(recipe){
+ return recipe.map(step=>({id:step.id,type:step.type,enabled:step.enabled!==false,params:clone(step.parameters||{}),seed:step.seed}));
+}
+function renderHistoryArtifact(nodeId){
+ if(!rootSourceCanvas||!history)throw new Error("No source image is available for history replay");
+ const replayEngine=new RenderEngine();let canvas=rootSourceCanvas;
+ const lineage=History.getLineage(history,nodeId);
+ for(const artifact of lineage){
+  if(artifact.kind!=="artifact")continue;
+  replayEngine.setSource(canvas);replayEngine.seed=artifact.engineSeed||1;
+  canvas=replayEngine.render(recipeNodes(artifact.recipe));
+  if(!canvas)throw new Error("History replay produced no output at "+artifact.id);
+ }
+ return canvas;
+}
+function loadSource(canvas,name){
+ rootSourceCanvas=canvas;baseCanvas=canvas;history=sourceHistory(canvas,name);chain=[];selected=null;
+ engine.setSource(canvas);engine.seed=1;
+ $("#previewFrame").style.aspectRatio=canvas.width+" / "+canvas.height;
+ $("#sourceName").textContent=name;$("#sourceSize").textContent=canvas.width+" × "+canvas.height;$("#previewResolution").textContent=canvas.width+" × "+canvas.height;
+ $("#sourceCanvas").width=canvas.width;$("#sourceCanvas").height=canvas.height;
+ setCompareCanvas(canvas,"ORIGINAL SOURCE");
+ const active=History.getNode(history,history.activeNodeId);
+ if(active.kind==="artifact"){
+  try{baseCanvas=renderHistoryArtifact(active.id);engine.setSource(baseCanvas);status("MATERIAL HISTORY RESTORED / "+active.label);}
+  catch(error){history=History.createHistory({fingerprint:history.source.fingerprint,width:canvas.width,height:canvas.height,name});baseCanvas=canvas;engine.setSource(canvas);status("HISTORY REPLAY FAILED / "+error.message);}
+ }
+ renderStack();renderInspector();render();renderLookList();renderHistory();
+}
 function rebuildScene(){if(layers.length)loadSource(composeScene(layers),"SAMPLE SCENE / PATHS CROSSING");}
 function render(){
  const output=$("#outputCanvas"),ctx=output.getContext("2d");
@@ -72,6 +121,102 @@ function renderMicroscope(){
   const stateLabel=document.createElement("span");stateLabel.className="microscope-validity";stateLabel.textContent=entry.valid?"VALID":"INVALID";
   row.append(thumb,info,stateLabel);host.append(row);
  });
+}
+function compactDiagnostics(entries){
+ return (entries||[]).map(entry=>({
+  id:entry.id||null,type:entry.type||"process",input:entry.input||null,output:entry.output||null,
+  representation:entry.representation||null,valid:entry.valid!==false,
+  stats:entry.stats?{
+   width:entry.stats.width,height:entry.stats.height,channels:entry.stats.channels,
+   finiteValues:entry.stats.finiteValues,nonFiniteValues:entry.stats.nonFiniteValues,
+   luminance:entry.stats.luminance?{min:entry.stats.luminance.min,max:entry.stats.luminance.max,mean:entry.stats.luminance.mean}:null,
+   alpha:entry.stats.alpha?{min:entry.stats.alpha.min,max:entry.stats.alpha.max,mean:entry.stats.alpha.mean,transparentPixels:entry.stats.alpha.transparentPixels}:null
+  }:null
+ }));
+}
+function commitArtifact(){
+ if(!history||!chain.length){status("NO UNCOMMITTED PROCESS CHAIN");return;}
+ const label=prompt("Name this material artifact:", "TRANSFER "+String(history.nextNode).padStart(2,"0"));
+ if(label===null)return;
+ try{
+  const output=engine.render(chain);if(!output)throw new Error("No rendered output");
+  const diagnostics=engine.inspect().diagnostics;
+  const recipe=chain.map((node,index)=>({
+   id:node.id||"process-"+(index+1),type:node.type,version:EFFECTS[node.type]?.version||1,
+   domain:EFFECTS[node.type]?.domain||"legacy",enabled:node.enabled!==false,
+   seed:Number(node.seed??(engine.seed+index*97)),parameters:clone(Object.assign({},EFFECTS[node.type]?.defaults||{},node.params||{}))
+  }));
+  const lastMaterial=diagnostics.filter(entry=>entry.type!=="source").at(-1);
+  const artifact=History.appendArtifact(history,{
+   label,recipe,engineSeed:engine.seed,outputRepresentation:lastMaterial?.representation||"display-rgb",
+   diagnostics:compactDiagnostics(diagnostics),createdAt:new Date().toISOString(),
+   note:"Committed from the FILTERS process workspace."
+  });
+  baseCanvas=output;engine.setSource(baseCanvas);chain=[];selected=null;
+  persistHistory();renderStack();renderInspector();render();renderHistory();
+  status("ARTIFACT COMMITTED / "+artifact.id);
+ }catch(error){status("COMMIT FAILED / "+error.message);}
+}
+function branchFromArtifact(nodeId){
+ if(!history)return;
+ const node=History.getNode(history,nodeId),suggested=node.label+" / VARIATION";
+ const name=prompt("Name the new material-history branch:",suggested);
+ if(name===null)return;
+ try{
+  History.createBranch(history,nodeId,name);
+  baseCanvas=renderHistoryArtifact(nodeId);engine.setSource(baseCanvas);engine.seed=1;chain=[];selected=null;
+  persistHistory();renderStack();renderInspector();render();renderHistory();
+  status("BRANCHED FROM "+node.id+" / "+name);
+ }catch(error){status("BRANCH FAILED / "+error.message);}
+}
+function compareArtifact(nodeId){
+ try{const node=History.getNode(history,nodeId);setCompareCanvas(renderHistoryArtifact(nodeId),node.label);updatePreviewMode();status("A/B BASELINE / "+node.id);}
+ catch(error){status("COMPARE FAILED / "+error.message);}
+}
+function compareOriginal(){if(!rootSourceCanvas)return;setCompareCanvas(rootSourceCanvas,"ORIGINAL SOURCE");updatePreviewMode();}
+function renderHistory(){
+ const host=$("#historyRows"),statusEl=$("#historyStatus");if(!host||!history)return;
+ const active=history.activeNodeId,branch=history.branches.find(item=>item.id===history.activeBranchId);
+ statusEl.textContent=history.nodes.length+" ARTIFACT NODES / "+history.branches.length+" BRANCHES · ACTIVE "+(branch?.name||"—");
+ host.replaceChildren();
+ history.branches.forEach(item=>{
+  const heading=document.createElement("div");heading.className="history-branch-heading";
+  const name=document.createElement("b");name.textContent=item.name;
+  const head=document.createElement("small");const headNode=History.getNode(history,item.headNodeId);head.textContent="HEAD · "+headNode.label;
+  const activeTag=document.createElement("i");activeTag.textContent=item.id===history.activeBranchId?"ACTIVE":"BRANCH";
+  heading.append(name,head,activeTag);host.append(heading);
+  const branchNodes=history.nodes.filter(node=>node.kind==="artifact"&&node.branchId===item.id);
+  if(!branchNodes.length){
+   const empty=document.createElement("small");empty.className="history-empty";empty.textContent="No committed transfers on this branch yet.";host.append(empty);
+  }
+  for(const node of branchNodes){
+   const row=document.createElement("article");row.className="history-node"+(node.id===active?" history-node-active":"");
+   const detail=document.createElement("div");detail.className="history-node-detail";
+   const title=document.createElement("strong");title.textContent=node.label;
+   const meta=document.createElement("small");meta.textContent=node.id+" · "+node.recipe.length+" PROCESS STAGES · "+node.outputRepresentation;
+   detail.append(title,meta);
+   const actions=document.createElement("div");actions.className="history-node-actions";
+   const compare=document.createElement("button");compare.type="button";compare.textContent="A/B";compare.title="Compare this artifact with the current output";compare.onclick=()=>compareArtifact(node.id);
+   const branchButton=document.createElement("button");branchButton.type="button";branchButton.textContent="BRANCH";branchButton.title="Continue from this historical artifact";branchButton.onclick=()=>branchFromArtifact(node.id);
+   actions.append(compare,branchButton);row.append(detail,actions);host.append(row);
+  }
+ });
+}
+function exportHistory(){
+ if(!history){status("NO MATERIAL HISTORY");return;}
+ try{const blob=new Blob([JSON.stringify(History.serializeHistory(history),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="eli-material-history.json";a.click();URL.revokeObjectURL(url);status("MATERIAL HISTORY EXPORTED");}
+ catch(error){status("HISTORY EXPORT FAILED / "+error.message);}
+}
+function importHistoryFile(file){
+ if(!file||!rootSourceCanvas)return;
+ const reader=new FileReader();reader.onload=()=>{
+  try{
+   const fingerprint=History.fingerprintCanvas(rootSourceCanvas),doc=History.validateDocument(JSON.parse(String(reader.result)),fingerprint,rootSourceCanvas.width,rootSourceCanvas.height);
+   history=doc;baseCanvas=renderHistoryArtifact(history.activeNodeId);engine.setSource(baseCanvas);chain=[];selected=null;
+   persistHistory();renderStack();renderInspector();render();renderHistory();status("MATERIAL HISTORY IMPORTED / "+history.nodes.length+" NODES");
+  }catch(error){status("HISTORY IMPORT FAILED / "+error.message);}
+ };
+ reader.readAsText(file);
 }
 function updatePreviewMode(){const wipeEl=$("#sourceWipe"),line=$("#wipeLine"),shownWipe=view==="source"?100:wipe;wipeEl.style.clipPath="inset(0 "+(100-shownWipe)+"% 0 0)";wipeEl.style.display=view==="output"?"none":"block";line.style.display=view==="compare"?"flex":"none";line.style.left=wipe+"%";$("#outputCanvas").style.visibility=view==="source"?"hidden":"visible";$("#previewLabel").textContent=view==="compare"?"SOURCE / OUTPUT WIPE":view.toUpperCase();$("#wipeRange").disabled=view!=="compare";}
 function allLooks(){let saved=[];try{saved=JSON.parse(localStorage.getItem("eli-filters-saved-looks")||"[]");}catch{}return [...LOOKS,...saved];}
