@@ -316,7 +316,7 @@ function processRisographTransfer(input,p,seed){
  }
  output.metadata={
   operator:"registered-cmyk-halftone-transfer",profile:system.id,paper:paper.id,seed,
-  screenMode:mode===1?"fm":"am",screenFrequency:frequency*1000,screenAngles:angles.map(value=>value*180/Math.PI),
+  screenMode:mode===1?"fm":"am",screenFrequency:frequency*1000,screenAngles:angles.map(value=>Number((value*180/Math.PI).toFixed(6))),
   registrationPx:registration,plateOffsets:offsets,trapEfficiency,trapCompensation,edgeSpread,
   edgeInteraction,paperSpread,inkAbsorption:paper.inkAbsorption||[1,1,1],subsurfaceScatter:scatter,
   subsurfaceScatterRadius:scatterRadius
