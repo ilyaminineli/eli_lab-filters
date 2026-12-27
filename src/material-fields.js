@@ -122,12 +122,15 @@ function fieldToCanvas(field,canvas,mode="auto"){
  if(canvas.height!==field.height)canvas.height=field.height;
  const ctx=canvas.getContext("2d"),image=ctx.createImageData(field.width,field.height),out=image.data,d=field.data,c=field.channels;
  const representation=mode==="auto"?field.representation:mode;
+ const cmyk=representation==="ink-coverage"&&c>=5&&field.channelNames[3]==="black";
  for(let i=0,j=0;i<d.length;i+=c,j+=4){
   const gray=c<=2?d[i]:0;
   const alpha=field.alphaChannel===null?1:clamp(d[i+field.alphaChannel]);
+  const black=cmyk?clamp(d[i+3]):0;
   for(let k=0;k<3;k++){
    let value=c===1||c===2?gray:d[i+k];
-   if(representation==="negative-density")value=Math.pow(10,-Math.max(0,value));
+   if(cmyk)value=(1-clamp(value))*(1-black);
+   else if(representation==="negative-density")value=Math.pow(10,-Math.max(0,value));
    else if(representation==="ink-coverage")value=1-clamp(value);
    out[j+k]=Math.round(clamp(linearToSrgb(value))*255);
   }
