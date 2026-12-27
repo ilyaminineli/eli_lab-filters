@@ -1,4 +1,5 @@
 const {LOOKS,EFFECTS}=window.ELIFiltersCatalog;
+const FilterRegistry=window.ELIFiltersRegistry;
 const {RenderEngine,seeded}=window.ELIFiltersEngine;
 const {createSampleScene,composeScene}=window.ELIFiltersScene;
 const History=window.ELIFiltersMaterialHistory;
@@ -320,7 +321,30 @@ function renderInspector(){
  });
 }
 function addEffect(type){chain.push({id:uid(),type,params:clone(EFFECTS[type].defaults),enabled:true});selected=chain.at(-1).id;renderStack();renderInspector();render();}
-$("#addEffect").onclick=()=>{$("#effectChoices").innerHTML=Object.entries(EFFECTS).map(([type,s])=>'<button type="button" data-add="'+type+'"><b>'+s.name+'</b><small>'+s.family+'</small></button>').join("");$("#effectChoices").querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{$("#effectDialog").close();addEffect(b.dataset.add);});$("#effectDialog").showModal();};
+function renderEffectChoices(){
+ const host=$("#effectChoices");host.replaceChildren();
+ FilterRegistry.groups.forEach(group=>{
+  const section=document.createElement("section");section.className="effect-choice-group effect-choice-"+group.domain;
+  const heading=document.createElement("div");heading.className="effect-choice-heading";
+  const title=document.createElement("b");title.textContent=group.label;
+  const description=document.createElement("small");description.textContent=group.description;
+  heading.append(title,description);section.append(heading);
+  let category="";
+  group.entries.forEach(entry=>{
+   if(entry.category!==category){
+    category=entry.category;const categoryLabel=document.createElement("div");
+    categoryLabel.className="effect-choice-category";categoryLabel.textContent=category;section.append(categoryLabel);
+   }
+   const spec=EFFECTS[entry.id],button=document.createElement("button");button.type="button";button.dataset.add=entry.id;
+   const name=document.createElement("b");name.textContent=spec.name;
+   const meta=document.createElement("small");meta.textContent=entry.family+" / "+entry.id;
+   button.append(name,meta);button.addEventListener("click",()=>{$("#effectDialog").close();addEffect(entry.id);});
+   section.append(button);
+  });
+  host.append(section);
+ });
+}
+$("#addEffect").onclick=()=>{renderEffectChoices();$("#effectDialog").showModal();};
 async function decodeImportedImage(file){
  if(!file||(file.type&&!file.type.startsWith("image/")))throw new TypeError("Choose a supported raster image file");
  if(typeof createImageBitmap==="function"){
