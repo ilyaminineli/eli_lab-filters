@@ -6,7 +6,7 @@ const LOOKS = [
   ["film-develop",{filmProfile:0,exposureStops:0.12}],
   ["silver-gelatin-print",{paperProfile:0,exposureStops:0}],
   ["paper-surface",{paperProfile:0,strength:0.22,seed:1401}],
-  ["scanner-capture",{redGain:1.015,greenGain:1,blueGain:.975,exposureStops:0,sensorNoise:.002}]
+  ["scanner-optics",{mtf:.72,opticalSigma:.5,samplingScale:.85,shading:.08,readNoise:.001}],\n  ["scanner-capture",{redGain:1.015,greenGain:1,blueGain:.975,exposureStops:0,sensorNoise:.002}]
  ]},
  {id:"camcorder-night",name:"NIGHT CAMCORDER",type:"TAPE",description:"Low-light NTSC home video",chain:[
   ["exposure",{brightness:0.92,contrast:1.2,saturation:0.86}],
@@ -25,14 +25,14 @@ const LOOKS = [
   ["film-develop",{filmProfile:2,exposureStops:-0.18}],
   ["silver-gelatin-print",{paperProfile:1,exposureStops:-0.15}],
   ["paper-surface",{paperProfile:1,strength:0.72,seed:8181}],
-  ["scanner-capture",{redGain:1.035,greenGain:1,blueGain:.94,exposureStops:0,sensorNoise:.006}]
+  ["scanner-optics",{mtf:.72,opticalSigma:.5,samplingScale:.85,shading:.08,readNoise:.001}],\n  ["scanner-capture",{redGain:1.035,greenGain:1,blueGain:.94,exposureStops:0,sensorNoise:.006}]
  ]},
  {id:"instant-print",name:"INTEGRAL FILM / INSTANT PRINT",type:"INSTANT",description:"Integral colour-film response with warm polymer-paper surface and optical capture",chain:[
   ["optical-halation",{opticalProfile:2,threshold:0.79,strength:0.1,radius:8}],
   ["film-develop",{filmProfile:4,exposureStops:0.08}],
   ["silver-gelatin-print",{paperProfile:0,exposureStops:0.12}],
   ["paper-surface",{paperProfile:2,strength:0.46,seed:412}],
-  ["scanner-capture",{redGain:1.025,greenGain:1,blueGain:.955,exposureStops:0,sensorNoise:.004}]
+  ["scanner-optics",{mtf:.72,opticalSigma:.5,samplingScale:.85,shading:.08,readNoise:.001}],\n  ["scanner-capture",{redGain:1.025,greenGain:1,blueGain:.955,exposureStops:0,sensorNoise:.004}]
  ]},
  {id:"pal-home-video",name:"PAL HOME VIDEO",type:"TAPE",description:"Soft PAL chroma / unstable consumer recording",chain:[
   ["exposure",{brightness:1.04,contrast:0.96,saturation:0.94}],
@@ -50,38 +50,38 @@ const LOOKS = [
   ["film-develop",{filmProfile:1,exposureStops:0.02}],
   ["silver-gelatin-print",{paperProfile:0,exposureStops:-0.05}],
   ["paper-surface",{paperProfile:0,strength:0.18,seed:214}],
-  ["scanner-capture",{redGain:1.025,greenGain:1,blueGain:.96,exposureStops:0,sensorNoise:.003}]
+  ["scanner-optics",{mtf:.72,opticalSigma:.5,samplingScale:.85,shading:.08,readNoise:.001}],\n  ["scanner-capture",{redGain:1.025,greenGain:1,blueGain:.96,exposureStops:0,sensorNoise:.003}]
  ]},
  {id:"xerox-dirty-paper",name:"XEROX / THIRD-GENERATION COPY",type:"REPROGRAPHY",description:"Direct print transfer, cumulative toner spread, background fog and scanner recapture",chain:[
   ["electrophotographic-transfer",{paperProfile:4,exposure:1,charge:.92,latentGain:1.18,developer:.94,tonerDensity:.96,fuserSpread:.12,resolutionScale:.75}],
   ["paper-surface",{paperProfile:4,strength:.28,seed:510}],
   ["xerox-generation",{machineProfile:0,paperProfile:4,generations:3}],
-  ["scanner-capture",{redGain:1.01,greenGain:1,blueGain:.965,exposureStops:0,sensorNoise:.012}]
+  ["scanner-optics",{mtf:.72,opticalSigma:.5,samplingScale:.85,shading:.08,readNoise:.001}],\n  ["scanner-capture",{redGain:1.01,greenGain:1,blueGain:.965,exposureStops:0,sensorNoise:.012}]
  ]},
  {id:"risograph-three-plate",name:"RISOGRAPH / THREE-PLATE",type:"PRINT TRANSFER",description:"Independent CMY coverage, angled halftone screens, plate drift and paper absorption",chain:[
   ["ink-separation",{blackGeneration:.28}],
   ["risograph-transfer",{printSystem:0,paperProfile:2,registration:.9,dotGain:.14,inkDensity:.88,screenFrequency:72,screenMode:0}],
   ["paper-surface",{paperProfile:2,strength:.64,seed:902}],
-  ["scanner-capture",{redGain:1.025,greenGain:1,blueGain:.96,exposureStops:0,sensorNoise:.006}]
+  ["scanner-optics",{mtf:.72,opticalSigma:.5,samplingScale:.85,shading:.08,readNoise:.001}],\n  ["scanner-capture",{redGain:1.025,greenGain:1,blueGain:.96,exposureStops:0,sensorNoise:.006}]
  ]},
  {id:"offset-cmyk",name:"OFFSET / FOUR-COLOUR PROCESS",type:"PRINT TRANSFER",description:"CMYK separation, four angled halftone screens, sheet-fed offset absorption and scanned stock",chain:[
   ["ink-separation",{blackGeneration:.88}],
   ["risograph-transfer",{printSystem:1,paperProfile:0,registration:.18,dotGain:.085,inkDensity:.96,screenFrequency:110,screenMode:0}],
   ["paper-surface",{paperProfile:0,strength:.16,seed:1101}],
-  ["scanner-capture",{redGain:1.01,greenGain:1,blueGain:.985,exposureStops:0,sensorNoise:.002}]
+  ["scanner-optics",{mtf:.72,opticalSigma:.5,samplingScale:.85,shading:.08,readNoise:.001}],\n  ["scanner-capture",{redGain:1.01,greenGain:1,blueGain:.985,exposureStops:0,sensorNoise:.002}]
  ]},
  {id:"stencil-duplicator",name:"STENCIL / SPOT-INK DUPLICATOR",type:"PRINT TRANSFER",description:"Stochastic stencil dots, loose registration, absorbent stock and second-generation scan",chain:[
   ["ink-separation",{blackGeneration:.12}],
   ["risograph-transfer",{printSystem:2,paperProfile:3,registration:1.4,dotGain:.2,inkDensity:.82,screenFrequency:48,screenMode:1}],
   ["paper-surface",{paperProfile:3,strength:.82,seed:4802}],
-  ["scanner-capture",{redGain:1.035,greenGain:1,blueGain:.95,exposureStops:0,sensorNoise:.01}]
+  ["scanner-optics",{mtf:.72,opticalSigma:.5,samplingScale:.85,shading:.08,readNoise:.001}],\n  ["scanner-capture",{redGain:1.035,greenGain:1,blueGain:.95,exposureStops:0,sensorNoise:.01}]
  ]},
  {id:"soft-dirty-negative",name:"SILVER GELATIN / MATTE COTTON",type:"MONOCHROME PRINT",description:"Panchromatic negative, fibre-based paper response and scanned surface structure",chain:[
   ["crisp-diffusion",{radius:2.4,strength:.065,clarity:.08,highlightProtect:.68}],
   ["film-develop",{filmProfile:5,exposureStops:-.08}],
   ["silver-gelatin-print",{paperProfile:2,exposureStops:-.12}],
   ["paper-surface",{paperProfile:2,strength:.86,seed:9303}],
-  ["scanner-capture",{redGain:1.015,greenGain:1,blueGain:.97,exposureStops:0,sensorNoise:.006}]
+  ["scanner-optics",{mtf:.72,opticalSigma:.5,samplingScale:.85,shading:.08,readNoise:.001}],\n  ["scanner-capture",{redGain:1.015,greenGain:1,blueGain:.97,exposureStops:0,sensorNoise:.006}]
  ]}
 ];
 const LOOK_PREVIEWS={
