@@ -17,7 +17,25 @@ function renderLayers(){const host=$("#sceneLayers");if(!layers.length){host.inn
 function renderStack(){const host=$("#effectStack");host.innerHTML=chain.map((n,i)=>'<div class="effect-row '+(n.id===selected?"selected ":"")+(n.enabled?"":"disabled")+'" data-id="'+n.id+'"><button class="effect-select" title="Select effect"><span class="drag-mark">⠿</span><span class="effect-index">'+String(i+1).padStart(2,"0")+'</span><span class="effect-name">'+EFFECTS[n.type].name+'</span><span class="effect-family">'+EFFECTS[n.type].family+'</span></button><button class="move-effect" data-dir="-1" title="Move earlier">↑</button><button class="move-effect" data-dir="1" title="Move later">↓</button><button class="bypass" title="Bypass">'+(n.enabled?"●":"○")+'</button><button class="remove" title="Remove">×</button></div>').join("")||'<p class="empty-state">The chain is empty. Add an effect or load a look.</p>';
  host.querySelectorAll(".effect-row").forEach(row=>{const id=row.dataset.id;row.querySelector(".effect-select").onclick=()=>{selected=id;renderStack();renderInspector();};row.querySelector(".bypass").onclick=()=>{const n=chain.find(x=>x.id===id);n.enabled=!n.enabled;renderStack();render();};row.querySelector(".remove").onclick=()=>{chain=chain.filter(x=>x.id!==id);if(selected===id)selected=chain[0]?.id||null;renderStack();renderInspector();render();};row.querySelectorAll(".move-effect").forEach(b=>b.onclick=()=>{const i=chain.findIndex(x=>x.id===id),j=i+Number(b.dataset.dir);if(j<0||j>=chain.length)return;[chain[i],chain[j]]=[chain[j],chain[i]];renderStack();render();});});
 }
-function renderInspector(){const n=chain.find(x=>x.id===selected);if(!n){$("#inspectorType").textContent="NO SELECTION";$("#inspectorContent").innerHTML='<p class="empty-state">Select a stage in the signal chain to inspect its parameters.</p>';return;}const spec=EFFECTS[n.type];$("#inspectorType").textContent=spec.family;$("#inspectorContent").innerHTML='<div class="inspector-top"><b>'+spec.name+'</b><button id="resetEffect" class="micro-button">RESET PARAMETERS</button></div>'+Object.entries(spec.controls).map(([key,[min,max,step]])=>'<label class="control"><span><b>'+key.replace(/[A-Z]/g,m=>" "+m).toUpperCase()+'</b><output>'+Number(n.params[key]).toFixed(2)+'</output></span><input type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+n.params[key]+'" data-param="'+key+'"></label>').join("")||'<p class="empty-state">No exposed parameters.</p>';$("#resetEffect").onclick=()=>{n.params=clone(spec.defaults);renderInspector();render();};$("#inspectorContent").querySelectorAll("[data-param]").forEach(input=>input.oninput=()=>{n.params[input.dataset.param]=Number(input.value);input.parentElement.querySelector("output").value=Number(input.value).toFixed(2);render();});}
+function renderInspector(){
+ const n=chain.find(x=>x.id===selected);
+ if(!n){$("#inspectorType").textContent="NO SELECTION";$("#inspectorContent").innerHTML='<p class="empty-state">Select a stage in the signal chain to inspect its parameters.</p>';return;}
+ const spec=EFFECTS[n.type];$("#inspectorType").textContent=spec.family;
+ const controls=Object.entries(spec.controls).map(([key,setting])=>{
+  const label=key.replace(/[A-Z]/g,m=>" "+m).toUpperCase(),value=n.params[key]??0;
+  if(setting&&setting.type==="select"){
+   return '<label class="control select-control"><span><b>'+label+'</b></span><select data-param="'+key+'">'+setting.options.map((option,index)=>'<option value="'+index+'" '+(Number(value)===index?"selected":"")+'>'+option+'</option>').join("")+'</select></label>';
+  }
+  const [min,max,step]=setting;
+  return '<label class="control"><span><b>'+label+'</b><output>'+Number(value).toFixed(2)+'</output></span><input type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'" data-param="'+key+'"></label>';
+ }).join("");
+ $("#inspectorContent").innerHTML='<div class="inspector-top"><b>'+spec.name+'</b><button id="resetEffect" class="micro-button">RESET PARAMETERS</button></div>'+controls;
+ $("#resetEffect").onclick=()=>{n.params=clone(spec.defaults);renderInspector();render();};
+ $("#inspectorContent").querySelectorAll("[data-param]").forEach(control=>{
+  const update=()=>{n.params[control.dataset.param]=Number(control.value);const output=control.parentElement.querySelector("output");if(output)output.value=Number(control.value).toFixed(2);render();};
+  control.addEventListener(control.tagName==="SELECT"?"change":"input",update);
+ });
+}
 function addEffect(type){chain.push({id:uid(),type,params:clone(EFFECTS[type].defaults),enabled:true});selected=chain.at(-1).id;renderStack();renderInspector();render();}
 $("#addEffect").onclick=()=>{$("#effectChoices").innerHTML=Object.entries(EFFECTS).map(([type,s])=>'<button type="button" data-add="'+type+'"><b>'+s.name+'</b><small>'+s.family+'</small></button>').join("");$("#effectChoices").querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{$("#effectDialog").close();addEffect(b.dataset.add);});$("#effectDialog").showModal();};
 $("#imageInput").onchange=e=>{const file=e.target.files?.[0];if(!file)return;const img=new Image();img.onload=()=>{const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext("2d").drawImage(img,0,0);layers=[];renderLayers();loadSource(c,file.name);URL.revokeObjectURL(img.src);status("IMAGE LOADED / LOCAL");};img.onerror=()=>status("IMAGE DECODE FAILED");img.src=URL.createObjectURL(file);};
@@ -25,7 +43,17 @@ $("#wipeRange").oninput=e=>{wipe=Number(e.target.value);updatePreviewMode();};
 let dragging=false;$("#previewFrame").addEventListener("pointerdown",e=>{if(view!=="compare")return;dragging=true;$("#previewFrame").setPointerCapture(e.pointerId);updateWipe(e);});$("#previewFrame").addEventListener("pointermove",e=>{if(dragging)updateWipe(e);});$("#previewFrame").addEventListener("pointerup",()=>dragging=false);$("#previewFrame").addEventListener("pointercancel",()=>dragging=false);
 function updateWipe(e){const r=$("#previewFrame").getBoundingClientRect();wipe=Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100));$("#wipeRange").value=wipe;updatePreviewMode();}
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x===b));updatePreviewMode();});
-function randomize(){const seed=Number($("#variationSeed").value)||1,amount=Number($("#variationAmount").value),rng=seeded(seed);for(const node of chain){for(const [key,[min,max]] of Object.entries(EFFECTS[node.type].controls)){if(key==="seed")continue;const delta=(rng()-.5)*(max-min)*amount*.22;node.params[key]=Math.max(min,Math.min(max,Number(node.params[key])+delta));}}engine.seed=seed;renderStack();renderInspector();render();status("VARIATION APPLIED / SEED "+seed);}
+function randomize(){
+ const seed=Number($("#variationSeed").value)||1,amount=Number($("#variationAmount").value),rng=seeded(seed);
+ for(const node of chain){
+  for(const [key,setting] of Object.entries(EFFECTS[node.type].controls)){
+   if(!Array.isArray(setting)||key==="seed")continue;
+   const [min,max]=setting,delta=(rng()-.5)*(max-min)*amount*.22;
+   node.params[key]=Math.max(min,Math.min(max,Number(node.params[key])+delta));
+  }
+ }
+ engine.seed=seed;renderStack();renderInspector();render();status("VARIATION APPLIED / SEED "+seed);
+}
 $("#randomize").onclick=randomize;$("#variationAmount").oninput=e=>$("#variationValue").textContent=Number(e.target.value).toFixed(2);
 $("#saveLook").onclick=()=>{if(!chain.length){status("NOTHING TO SAVE");return;}const name=prompt("Name this look:","MY ANALOG LOOK");if(!name)return;let saved=[];try{saved=JSON.parse(localStorage.getItem("eli-filters-saved-looks")||"[]");}catch{}saved.push({id:"user-"+Date.now(),name:name.toUpperCase(),type:"USER",description:"User-created signal chain",chain:chain.map(n=>[n.type,clone(n.params)])});try{localStorage.setItem("eli-filters-saved-looks",JSON.stringify(saved));}catch(error){status("LOCAL STORAGE UNAVAILABLE");return;}renderLookList();status("LOOK SAVED LOCALLY");};
 $("#resetLook").onclick=()=>{chain=[];selected=null;renderStack();renderInspector();render();status("SIGNAL CHAIN CLEARED");};
