@@ -424,7 +424,7 @@ $("#calibrationMeasure").onclick=()=>{
   calibrationReport=calibration.analyzeScan(imageData,calibrationChart,calibrationCorners,{stock:$("#calibrationStock").value,press:$("#calibrationPress").value,scanner:$("#calibrationScanner").value,filename:$("#calibrationScan").files?.[0]?.name||"",physicalReferenceConfirmed:$("#calibrationPhysicalConfirm").checked});
   const host=$("#calibrationResults");host.replaceChildren();
   const summary=document.createElement("div");summary.className="calibration-summary";
-  summary.textContent="PATCH RMSE "+calibrationReport.quality.meanPatchRmse.toFixed(4)+" · "+calibrationReport.quality.patchCount+" PATCHES · BLACK OD "+calibrationReport.suggestions.blackOpticalDensity.map(v=>v.toFixed(2)).join(" / ")+" · EDGE 10–90 "+(calibrationReport.edge.transitionWidthPx===null?"—":calibrationReport.edge.transitionWidthPx.toFixed(2)+" PX");
+  summary.textContent=(calibrationReport.quality.physicalReference?"PHYSICAL SCAN DECLARED":"REFERENCE NOT DECLARED")+" · PATCH RMSE "+calibrationReport.quality.meanPatchRmse.toFixed(4)+" · "+calibrationReport.quality.patchCount+" PATCHES · BLACK OD "+calibrationReport.suggestions.blackOpticalDensity.map(v=>v.toFixed(2)).join(" / ")+" · EDGE 10–90 "+(calibrationReport.edge.transitionWidthPx===null?"—":calibrationReport.edge.transitionWidthPx.toFixed(2)+" PX");
   host.append(summary);
   const table=document.createElement("div");table.className="calibration-measurements";
   calibrationReport.measurements.forEach(patch=>{
