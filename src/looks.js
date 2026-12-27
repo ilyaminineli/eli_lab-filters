@@ -1,3 +1,4 @@
+(function(global){
 const LOOKS = [
  {id:"analog-portrait",name:"ANALOG LOOKS",type:"FILM",description:"Warm daylight negative / layered portrait",chain:[
   ["exposure",{brightness:1.02,contrast:1.12,saturation:1.12}],
