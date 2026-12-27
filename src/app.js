@@ -421,7 +421,7 @@ $("#calibrationMeasure").onclick=()=>{
  try{
   if(!calibrationImage||calibrationCorners.length!==4)throw new Error("Load a scan and mark all four fiducials");
   const imageData=calibrationCtx.getImageData(0,0,calibrationCanvas.width,calibrationCanvas.height);
-  calibrationReport=calibration.analyzeScan(imageData,calibrationChart,calibrationCorners,{stock:$("#calibrationStock").value,press:$("#calibrationPress").value,scanner:$("#calibrationScanner").value,filename:$("#calibrationScan").files?.[0]?.name||""});
+  calibrationReport=calibration.analyzeScan(imageData,calibrationChart,calibrationCorners,{stock:$("#calibrationStock").value,press:$("#calibrationPress").value,scanner:$("#calibrationScanner").value,filename:$("#calibrationScan").files?.[0]?.name||"",physicalReferenceConfirmed:$("#calibrationPhysicalConfirm").checked});
   const host=$("#calibrationResults");host.replaceChildren();
   const summary=document.createElement("div");summary.className="calibration-summary";
   summary.textContent="PATCH RMSE "+calibrationReport.quality.meanPatchRmse.toFixed(4)+" · "+calibrationReport.quality.patchCount+" PATCHES · BLACK OD "+calibrationReport.suggestions.blackOpticalDensity.map(v=>v.toFixed(2)).join(" / ")+" · EDGE 10–90 "+(calibrationReport.edge.transitionWidthPx===null?"—":calibrationReport.edge.transitionWidthPx.toFixed(2)+" PX");
