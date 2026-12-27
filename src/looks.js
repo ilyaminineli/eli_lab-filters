@@ -63,6 +63,24 @@ const LOOKS = [
   ["grime",{strength:0.4,fineNoise:0.2,mottle:0.3,dust:0.18,fibers:0.1,smudges:0.28,scratches:0.06,edgeWear:0.14,seed:93}]
  ]}
 ];
+const LOOK_PREVIEWS={
+ "analog-portrait":{kind:"portrait",paper:"#bf5937",ink:"#111b1a",light:"#e4a768",accent:"#273e35"},
+ "camcorder-night":{kind:"camcorder",paper:"#090d10",ink:"#d4c59b",light:"#8bb4a3",accent:"#bf8057"},
+ "crt-green":{kind:"crt",paper:"#07130c",ink:"#5cff72",light:"#b4ffad",accent:"#153d20"},
+ "expired-35mm":{kind:"negative",paper:"#bfa77e",ink:"#29302b",light:"#d9a16a",accent:"#7a4b3b"},
+ "instant-print":{kind:"instant",paper:"#e0d0ad",ink:"#342b25",light:"#a76b48",accent:"#789082"},
+ "pal-home-video":{kind:"camcorder",paper:"#101113",ink:"#e5e1d4",light:"#a8a28a",accent:"#546c70"},
+ "arcade-crt":{kind:"crt",paper:"#080d11",ink:"#63e8ff",light:"#e1fcff",accent:"#153854"},
+ "halation-scan":{kind:"halation",paper:"#100e10",ink:"#e6d7ca",light:"#ffb16d",accent:"#8d3427"},
+ "xerox-dirty-paper":{kind:"xerox",paper:"#dedbd1",ink:"#161616",light:"#f2f0e8",accent:"#7d7c77"},
+ "soft-dirty-negative":{kind:"soft-negative",paper:"#b9a18a",ink:"#252020",light:"#e8c5a0",accent:"#63584f"}
+};
+const PREVIEW_KINDS=["portrait","camcorder","crt","negative","instant","halation","xerox","soft-negative"];
+function makeLookPreview(look){
+ const authored=LOOK_PREVIEWS[look.id]||{kind:"portrait",paper:"#777777",ink:"#161616",light:"#d2b28b",accent:"#454545"};
+ return Object.freeze({version:1,kind:authored.kind,palette:Object.freeze({paper:authored.paper,ink:authored.ink,light:authored.light,accent:authored.accent}),seed:look.previewSeed??1});
+}
+for(const look of LOOKS)look.preview=makeLookPreview(look);
 const range=(min,max,step=0.01)=>[min,max,step];
 const choice=options=>({type:"select",options});
 const EFFECTS = {
