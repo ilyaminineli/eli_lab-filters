@@ -35,3 +35,24 @@ test("chart generator produces fifteen labelled patches and four registration fi
  assert.equal(chart.patches.length,15);assert.equal(chart.fiducials.length,4);
  assert.equal(chart.patches[13].id,"fine-lines");assert.equal(chart.patches[14].id,"slanted-edge");
 });
+
+test("physical target reports a slanted-edge transition width",()=>{
+ const g=C.GRID,patches=C.PATCHES.map((patch,index)=>{
+  const col=index%g.columns,row=Math.floor(index/g.columns),pw=(g.width-g.gapX*(g.columns-1))/g.columns,ph=(g.height-g.gapY*(g.rows-1))/g.rows;
+  return {...patch,rect:{x:g.left+col*(pw+g.gapX),y:g.top+row*(ph+g.gapY),width:pw,height:ph}};
+ });
+ const chart={version:1,patches},width=800,height=600;
+ const scan=image(width,height,(x,y)=>{
+  const u=.035+(x/(width-1))*.93,v=.045+(y/(height-1))*.91;
+  const edge=patches.find(p=>p.id==="slanted-edge"),line=edge.x+edge.width*(.52-.04*((v-edge.y)/edge.height));
+  const patch=patches.find(p=>u>=p.rect.x&&u<=p.rect.x+p.rect.width&&v>=p.rect.y&&v<=p.rect.y+p.rect.height);
+  if(patch?.id==="slanted-edge")return u<line?[0,0,0]:[255,255,255];
+  if(patch?.id==="fine-lines"){const stripe=Math.floor((u-patch.rect.x)*1600/4);return stripe%2?[255,255,255]:[0,0,0];}
+  return patch?.rgb||[245,242,232];
+ });
+ const corners=[{x:0,y:0},{x:width-1,y:0},{x:width-1,y:height-1},{x:0,y:height-1}];
+ const result=C.analyzeScan(scan,chart,corners);
+ assert.equal(result.edge.method,"slanted-edge-10-90");
+ assert.ok(result.edge.samples>=4);
+ assert.ok(result.edge.transitionWidthPx>0);
+});
