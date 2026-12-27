@@ -67,13 +67,14 @@ function createOutputLike(input,name,representation,units,range={min:0,max:1}){
   representation,units,channelNames:["red","green","blue","alpha"],range,alphaChannel:3
  });
 }
-function resolveProfile(collection,value){
+function resolveProfile(collection,value,snapshot){
+ if(snapshot&&typeof snapshot.id==="string")return snapshot;
  if(Number.isInteger(value))return collection[value]||collection[0];
  return collection.find(item=>item.id===value)||collection[0];
 }
 function processHalation(input,p,seed){
  if(input.representation!=="linear-radiance")throw new TypeError("Optical halation requires linear-radiance");
- const reduced=downsampleRGB(input),profile=resolveProfile(P.OPTICAL_MATERIALS,p.opticalProfile);
+ const reduced=downsampleRGB(input),profile=resolveProfile(P.OPTICAL_MATERIALS,p.opticalProfile,p.__profileSnapshots?.opticalProfile);
  const threshold=Math.max(0,Number(p.threshold??.72)),strength=clamp(p.strength??.35),radius=Math.max(.25,Number(p.radius??14))*reduced.scale;
  const highlight=new Float32Array(reduced.data.length);
  for(let i=0;i<reduced.data.length;i+=3){
@@ -122,7 +123,7 @@ function processDiffusion(input,p,seed){
  output.metadata={operator:"highlight-dependent-diffusion",seed,workingScale:reduced.scale};
  return output;
 }
-function resolveFilm(p){return resolveProfile(P.FILM_MATERIALS,p.filmProfile);}
+function resolveFilm(p){return resolveProfile(P.FILM_MATERIALS,p.filmProfile,p.__profileSnapshots?.filmProfile);}
 function processFilmDevelop(input,p,seed){
  if(input.representation!=="linear-radiance")throw new TypeError("Film development requires linear-radiance");
  const profile=resolveFilm(p),stops=Number(p.exposureStops??0),exposure=Math.pow(2,Math.max(-6,Math.min(6,stops)));
@@ -147,7 +148,7 @@ function processFilmDevelop(input,p,seed){
  output.metadata={operator:"sensitometric-negative-development",profile:profile.id,seed,exposureStops:stops};
  return output;
 }
-function resolvePaper(p){return resolveProfile(P.PAPER_MATERIALS,p.paperProfile);}
+function resolvePaper(p){return resolveProfile(P.PAPER_MATERIALS,p.paperProfile,p.__profileSnapshots?.paperProfile);}
 function processPaperPrint(input,p,seed){
  if(input.representation!=="negative-density")throw new TypeError("Paper printing requires negative-density");
  const profile=resolvePaper(p),stops=Number(p.exposureStops??0),exposure=Math.pow(2,Math.max(-6,Math.min(6,stops)));
@@ -235,7 +236,7 @@ function processInkSeparation(input,p,seed){
 }
 function processRisographTransfer(input,p,seed){
  if(input.representation!=="ink-coverage"||input.channels!==5||input.alphaChannel!==4)throw new TypeError("Risograph transfer requires five-channel CMYK coverage with alpha");
- const system=resolveProfile(P.PRINT_SYSTEMS,p.printSystem),paper=resolvePaper(p),w=input.width,h=input.height,src=input.data;
+ const system=resolveProfile(P.PRINT_SYSTEMS,p.printSystem,p.__profileSnapshots?.printSystem),paper=resolvePaper(p),w=input.width,h=input.height,src=input.data;
  const output=createOutputLike(input,"registered-print / "+system.id,"paper-reflectance","relative-reflectance");
  const d=output.data,rng=seeded(seed),registration=Math.max(0,Number(p.registration??system.registration));
  const dotGain=clamp(p.dotGain??system.dotGain),inkDensity=clamp(p.inkDensity??system.inkDensity);
@@ -325,7 +326,7 @@ function processRisographTransfer(input,p,seed){
 }
 function processXerox(input,p,seed){
  if(input.representation!=="paper-reflectance")throw new TypeError("Xerox generation requires paper-reflectance");
- const machine=resolveProfile(P.XEROX_MACHINES,p.machineProfile);
+ const machine=resolveProfile(P.XEROX_MACHINES,p.machineProfile,p.__profileSnapshots?.machineProfile);
  const paper=resolvePaper({paperProfile:p.paperProfile||"office-copier"});
  let current=F.cloneField(input,"xerox-source");
  const w=input.width,h=input.height,generations=Math.max(1,Math.min(6,Math.round(p.generations??2)));
