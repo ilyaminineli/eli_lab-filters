@@ -133,6 +133,24 @@ function serializeHistory(history){
  for(const node of copy.nodes)if(node.kind==="artifact"&&node.recipeHash!==hashString(JSON.stringify(node.recipe)))throw new Error("Recipe hash mismatch for "+node.id);
  return copy;
 }
+function replayHistory(history,nodeId,sourceCanvas,rendererFactory){
+ if(!sourceCanvas||sourceCanvas.width!==history.source.width||sourceCanvas.height!==history.source.height)throw new Error("Loaded source dimensions do not match this material history");
+ if(typeof rendererFactory!=="function")throw new TypeError("A renderer factory is required for history replay");
+ const lineage=getLineage(history,nodeId);let canvas=sourceCanvas,replayed=[];
+ for(const artifact of lineage){
+  if(artifact.kind!=="artifact")continue;
+  const renderer=rendererFactory();
+  renderer.setSource(canvas);renderer.seed=Number(artifact.engineSeed??1);
+  const recipe=artifact.recipe.map(step=>({
+   id:step.id,type:step.type,enabled:step.enabled!==false,seed:step.seed,
+   params:clone(step.parameters||{})
+  }));
+  const output=renderer.render(recipe);
+  if(!output)throw new Error("History replay returned no output for "+artifact.id);
+  canvas=output;replayed.push(artifact.id);
+ }
+ return {canvas,replayed,lineage:lineage.map(node=>node.id)};
+}
 function getChildren(history,nodeId){
  return history.nodes.filter(node=>node.parentId===nodeId).map(node=>clone(node));
 }
@@ -141,5 +159,5 @@ function getBranchForNode(history,nodeId){
  const branch=history.branches.find(item=>item.id===node.branchId);
  return branch?clone(branch):null;
 }
-global.ELIFiltersMaterialHistory={fingerprintCanvas,createHistory,getNode,getBranch,getLineage,createBranch,appendArtifact,validateDocument,serializeHistory,getChildren,getBranchForNode};
+global.ELIFiltersMaterialHistory={fingerprintCanvas,createHistory,getNode,getBranch,getLineage,createBranch,appendArtifact,validateDocument,serializeHistory,getChildren,getBranchForNode,replayHistory};
 })(window);
