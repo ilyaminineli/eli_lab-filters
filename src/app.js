@@ -6,7 +6,7 @@ let chain=[],selected=null,view="compare",wipe=42,layers=[];
 const clone=v=>JSON.parse(JSON.stringify(v));
 const uid=()=>"fx-"+Math.random().toString(36).slice(2,10);
 const status=t=>$("#status").textContent=t;
-function loadSource(canvas,name){engine.setSource(canvas);$("#previewFrame").style.aspectRatio=canvas.width+" / "+canvas.height;$("#sourceName").textContent=name;$("#sourceSize").textContent=canvas.width+" × "+canvas.height;$("#previewResolution").textContent=canvas.width+" × "+canvas.height;for(const id of ["sourceCanvas","outputCanvas"]){const c=$("#"+id);c.width=canvas.width;c.height=canvas.height;}$("#sourceCanvas").getContext("2d").drawImage(canvas,0,0);render();}
+function loadSource(canvas,name){engine.setSource(canvas);$("#previewFrame").style.aspectRatio=canvas.width+" / "+canvas.height;$("#sourceName").textContent=name;$("#sourceSize").textContent=canvas.width+" × "+canvas.height;$("#previewResolution").textContent=canvas.width+" × "+canvas.height;for(const id of ["sourceCanvas","outputCanvas"]){const c=$("#"+id);c.width=canvas.width;c.height=canvas.height;}$("#sourceCanvas").getContext("2d").drawImage(canvas,0,0);render();renderLookList();}
 function rebuildScene(){if(layers.length)loadSource(composeScene(layers),"SAMPLE SCENE / PATHS CROSSING");}
 function render(){
  const output=$("#outputCanvas"),ctx=output.getContext("2d");
