@@ -220,4 +220,81 @@ $("#importLook").onchange=e=>{
 $("#exportImage").onclick=()=>{const data=engine.exportPNG(chain);if(!data){status("NO OUTPUT");return;}const a=document.createElement("a");a.download="eli-lab-filters.png";a.href=data;a.click();status("PNG EXPORTED");};
 $("#previewFrame").addEventListener("dragover",e=>{e.preventDefault();$("#previewFrame").classList.add("drag-over");});$("#previewFrame").addEventListener("dragleave",()=>$("#previewFrame").classList.remove("drag-over"));$("#previewFrame").addEventListener("drop",e=>{e.preventDefault();$("#previewFrame").classList.remove("drag-over");const file=e.dataTransfer.files?.[0];if(file&&file.type.startsWith("image/")){$("#imageInput").files=e.dataTransfer.files;$("#imageInput").dispatchEvent(new Event("change"));}});
 async function init(){try{layers=await createSampleScene();renderLayers();rebuildScene();renderLookList();applyLook(LOOKS[0]);status("LOCAL PROCESSING / READY");}catch(error){console.error(error);status("SAMPLE SCENE ERROR");}}
+
+const calibration=window.ELIFiltersPrintCalibration;
+const calibrationCanvas=$("#calibrationScanCanvas");
+const calibrationCtx=calibrationCanvas.getContext("2d");
+let calibrationChart=null,calibrationImage=null,calibrationCorners=[],calibrationReport=null;
+function calibrationStatus(message){$("#calibrationStatus").textContent=message;}
+function drawCalibrationScan(){
+ if(!calibrationImage){calibrationCanvas.width=800;calibrationCanvas.height=600;calibrationCtx.fillStyle="#111116";calibrationCtx.fillRect(0,0,800,600);return;}
+ calibrationCanvas.width=calibrationImage.width;calibrationCanvas.height=calibrationImage.height;
+ calibrationCtx.drawImage(calibrationImage,0,0);
+ calibrationCorners.forEach((point,index)=>{
+  const radius=Math.max(9,Math.min(calibrationCanvas.width,calibrationCanvas.height)*.009);
+  calibrationCtx.strokeStyle="#d6e1bd";calibrationCtx.lineWidth=Math.max(2,radius*.2);
+  calibrationCtx.beginPath();calibrationCtx.arc(point.x,point.y,radius,0,Math.PI*2);calibrationCtx.stroke();
+  calibrationCtx.fillStyle="#d6e1bd";calibrationCtx.font="bold "+Math.max(14,radius*1.5)+"px monospace";
+  calibrationCtx.fillText(String(index+1),point.x+radius+3,point.y-radius-3);
+ });
+ $("#calibrationPoints").textContent=calibrationCorners.length+"/4 FIDUCIALS MARKED";
+ $("#calibrationMeasure").disabled=calibrationCorners.length!==4;
+}
+$("#calibrationChart").onclick=()=>{
+ try{
+  const canvas=document.createElement("canvas");canvas.width=1600;canvas.height=1200;
+  calibrationChart=calibration.createChart(canvas);
+  canvas.toBlob(blob=>{if(!blob){calibrationStatus("CHART EXPORT FAILED");return;}const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="eli-lab-CAL-01-print-reference.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);calibrationStatus("CAL-01 TARGET EXPORTED / 1600×1200");});
+ }catch(error){calibrationStatus("CHART ERROR / "+error.message);}
+};
+$("#calibrationScan").onchange=event=>{
+ const file=event.target.files?.[0];if(!file)return;
+ const url=URL.createObjectURL(file),image=new Image();
+ image.onload=()=>{
+  URL.revokeObjectURL(url);
+  if(image.width*image.height>24000000){calibrationStatus("SCAN EXCEEDS 24 MP LIMIT");return;}
+  calibrationImage=image;calibrationCorners=[];calibrationReport=null;
+  calibrationChart=calibrationChart||{version:calibration.VERSION,patches:calibration.PATCHES.map((patch,index)=>{
+   const col=index%calibration.GRID.columns,row=Math.floor(index/calibration.GRID.columns),g=calibration.GRID,w=(g.width-g.gapX*(g.columns-1))/g.columns,h=(g.height-g.gapY*(g.rows-1))/g.rows;
+   return {id:patch.id,rgb:patch.rgb,rect:{x:g.left+col*(w+g.gapX),y:g.top+row*(h+g.gapY),width:w,height:h}};
+  })};
+  drawCalibrationScan();$("#calibrationResults").replaceChildren();calibrationStatus("SCAN LOADED / MARK 4 FIDUCIALS");
+ };
+ image.onerror=()=>{URL.revokeObjectURL(url);calibrationStatus("UNABLE TO READ SCAN");};
+ image.src=url;
+};
+calibrationCanvas.addEventListener("click",event=>{
+ if(!calibrationImage||calibrationCorners.length>=4)return;
+ const rect=calibrationCanvas.getBoundingClientRect();
+ calibrationCorners.push({x:(event.clientX-rect.left)*calibrationCanvas.width/rect.width,y:(event.clientY-rect.top)*calibrationCanvas.height/rect.height});
+ drawCalibrationScan();calibrationStatus(calibrationCorners.length===4?"FIDUCIALS READY / MEASURE":"FIDUCIAL "+calibrationCorners.length+" OF 4");
+});
+$("#calibrationReset").onclick=()=>{calibrationCorners=[];calibrationReport=null;drawCalibrationScan();$("#calibrationExport").disabled=true;$("#calibrationResults").innerHTML='<p class="empty-state">Fiducial points cleared. Mark the four chart corners again.</p>';calibrationStatus(calibrationImage?"SCAN LOADED / MARK 4 FIDUCIALS":"NO REFERENCE SCAN");};
+$("#calibrationMeasure").onclick=()=>{
+ try{
+  if(!calibrationImage||calibrationCorners.length!==4)throw new Error("Load a scan and mark all four fiducials");
+  const imageData=calibrationCtx.getImageData(0,0,calibrationCanvas.width,calibrationCanvas.height);
+  calibrationReport=calibration.analyzeScan(imageData,calibrationChart,calibrationCorners,{stock:$("#calibrationStock").value,press:$("#calibrationPress").value,scanner:$("#calibrationScanner").value,filename:$("#calibrationScan").files?.[0]?.name||""});
+  const host=$("#calibrationResults");host.replaceChildren();
+  const summary=document.createElement("div");summary.className="calibration-summary";
+  summary.textContent="PATCH RMSE "+calibrationReport.quality.meanPatchRmse.toFixed(4)+" · "+calibrationReport.quality.patchCount+" PATCHES · BLACK OD "+calibrationReport.suggestions.blackOpticalDensity.map(v=>v.toFixed(2)).join(" / ");
+  host.append(summary);
+  const table=document.createElement("div");table.className="calibration-measurements";
+  calibrationReport.measurements.forEach(patch=>{
+   const row=document.createElement("div");row.className="calibration-measurement";
+   const name=document.createElement("strong");name.textContent=patch.id.toUpperCase();
+   const values=document.createElement("span");values.textContent="REF "+patch.reference.map(v=>v.toFixed(3)).join(" / ")+" · SCAN "+patch.measured.map(v=>v.toFixed(3)).join(" / ");
+   const delta=document.createElement("small");delta.textContent="Δ "+patch.delta.map(v=>(v>=0?"+":"")+v.toFixed(3)).join(" / ");
+   row.append(name,values,delta);table.append(row);
+  });
+  host.append(table);
+  $("#calibrationExport").disabled=false;calibrationStatus("MEASURED / SCANNER-SPACE REPORT READY");
+ }catch(error){calibrationStatus("MEASUREMENT FAILED / "+error.message);}
+};
+$("#calibrationExport").onclick=()=>{
+ if(!calibrationReport)return;
+ const blob=new Blob([calibration.exportCalibration(calibrationReport)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="eli-lab-print-calibration.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);calibrationStatus("CALIBRATION REPORT EXPORTED");
+};
+
 init();
