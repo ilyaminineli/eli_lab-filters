@@ -440,8 +440,9 @@ function applyMaterialProcess(state,node){
  const key=(node.id||node.type)+"@"+state.diagnostics.length;
  const stats=F.inspectField(output),entry={id:node.id||node.type,type:node.type,input:input.name,output:key,representation:output.representation,stats,valid:stats.valid};
  if(!state.retainAllFields){
-  state.previews.set(input.name,F.snapshotField(input,state.microscopeMaxSide));
-  state.fields.delete(input.name);
+  const previousKey=state.currentField;
+  state.previews.set(previousKey,F.snapshotField(input,state.microscopeMaxSide));
+  state.fields.delete(previousKey);
  }
  state.fields.set(key,output);state.currentField=key;
  state.diagnostics.push(entry);
