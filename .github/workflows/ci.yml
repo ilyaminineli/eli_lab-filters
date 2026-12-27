@@ -17,5 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test typed material fields
+      - name: Check JavaScript syntax
+        run: for file in src/*.js; do node --check "$file"; done
+      - name: Test material foundations
         run: node --test tests/*.test.mjs
