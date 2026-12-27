@@ -122,7 +122,7 @@ function renderMicroscope(){
  });
 }
 const MATERIAL_PROFILE_BINDINGS={
- "optical-halation":[["opticalProfile","OPTICAL_MATERIALS"]],
+ "optical-halation":[["opticalProfile","OPTICAL_MATERIALS"]],\n "risograph-spot-transfer":[["paperProfile","PAPER_MATERIALS"]],\n "offset-transfer":[["paperProfile","PAPER_MATERIALS"]],\n "stencil-transfer":[["paperProfile","PAPER_MATERIALS"]],\n "integral-instant-exposure":[["filmProfile","FILM_MATERIALS"]],\n "integral-instant-reveal":[["paperProfile","PAPER_MATERIALS"]],\n "electrophotographic-transfer":[["paperProfile","PAPER_MATERIALS"]],\n "scanner-optics":[["paperProfile","PAPER_MATERIALS"]],
  "film-develop":[["filmProfile","FILM_MATERIALS"]],
  "silver-gelatin-print":[["paperProfile","PAPER_MATERIALS"]],
  "digital-to-paper":[["paperProfile","PAPER_MATERIALS"]],
