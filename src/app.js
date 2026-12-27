@@ -112,7 +112,7 @@ function buildLookDocument(name,lookChain,preview){
  return {
   format:"ELI_LOOK",formatVersion:1,
   source:{application:"ELI LAB FILTERS",contract:"henkei-render-effect-descriptor"},
-  capabilities:{supportedInHenkei:["halation","bloom","lightLeak","gate","film"],unsupportedInHenkei:["exposure","lens","sensor","tape","crt","print","osd","diffusion","grime","xerox"]},
+  capabilities:{supportedInHenkei:["halation"],pendingInHenkei:["lightLeak","gate","film"],unsupportedInHenkei:["exposure","lens","sensor","tape","crt","print","osd","bloom","diffusion","grime","xerox"]},
   id:String(name||"custom-look").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),
   name:String(name||"CUSTOM LOOK"),
   preview:clone(preview||{version:1,kind:"portrait",palette:{paper:"#777777",ink:"#151515",light:"#dddddd",accent:"#454545"},seed:1}),
