@@ -147,7 +147,7 @@ function analyzeScan(image,chart,corners,metadata={}){
  const edge=edgePatch?measureSlantedEdge(image,edgePatch.rect,h):{method:"not-present",samples:0,transitionWidthPx:null,profilesPx:[]};
  const rmse=Math.sqrt(measurements.reduce((s,p)=>s+p.delta.reduce((q,d)=>q+d*d,0),0)/(measurements.length*3));
  const suggestions={paperWhiteGain:channelGain,neutralBias,blackOpticalDensity:density,meanPatchRmse:rmse};
- return {schema:"eli-lab-print-calibration",version:VERSION,createdAt:new Date().toISOString(),chart:{id:"CAL-01",version:chart.version},scan:{width:image.width,height:image.height,...metadata},registration:{homography:h,corners:corners.map(p=>({x:p.x,y:p.y}))},measurements,edge,suggestions,quality:{patchCount:measurements.length,meanPatchRmse:rmse,edgeSamples:edge.samples,registration:"manual-four-point-projective",physicalReference:true}};
+ return {schema:"eli-lab-print-calibration",version:VERSION,createdAt:new Date().toISOString(),chart:{id:"CAL-01",version:chart.version},scan:{width:image.width,height:image.height,...metadata},registration:{homography:h,corners:corners.map(p=>({x:p.x,y:p.y}))},measurements,edge,suggestions,quality:{patchCount:measurements.length,meanPatchRmse:rmse,edgeSamples:edge.samples,registration:"manual-four-point-projective",physicalReference:metadata.physicalReferenceConfirmed===true}};
 }
 function exportCalibration(result){return JSON.stringify(result,null,2);}
 global.ELIFiltersPrintCalibration={VERSION,PATCHES,GRID,FIDUCIALS,createChart,homographyFromCorners,project,analyzeScan,exportCalibration};
