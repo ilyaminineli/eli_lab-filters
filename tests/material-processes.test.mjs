@@ -109,6 +109,21 @@ test("scanner RGB gain controls affect only their corresponding channels",()=>{
  assert.equal(high[2],low[2]);
 });
 
+test("risograph transfer keeps four channels and prints registered ink plates onto paper",()=>{
+ writes.length=0;
+ const result=processes.evaluateMaterialGraph(sourceCanvas(),[
+  {id:"separate",type:"ink-separation",parameters:{}},
+  {id:"riso",type:"risograph-transfer",parameters:{printSystem:"risograph-three-colour",paperProfile:"matte-cotton",registration:1.2,screenMode:0},seed:37},
+  {id:"scan",type:"scanner-capture",parameters:{sensorNoise:0}}
+ ],41);
+ assert.deepEqual(Array.from(result.diagnostics,entry=>entry.representation),[
+  "linear-radiance","ink-coverage","paper-reflectance","linear-radiance"
+ ]);
+ const ink=result.state.fields.get("separate@1");
+ assert.deepEqual(Array.from(ink.channelNames),["cyan","magenta","yellow","alpha"]);
+ assert.ok(result.diagnostics.every(entry=>entry.valid));
+ assert.ok(result.state.fields.get("riso@2").metadata.plateOffsets.length===4);
+});
 test("rejects incompatible process input before mutating field state",()=>{
  const state=processes.createStateFromCanvas(sourceCanvas());
  assert.throws(()=>processes.applyMaterialProcess(state,{type:"paper-surface"}),/requires paper-reflectance/);
