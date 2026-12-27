@@ -71,3 +71,6 @@
 .history-node-actions button:hover,.history-toolbar button:hover{border-color:var(--accent)}
 .history-footnote{font-size:8px;line-height:1.5;color:var(--muted);margin:10px 0 0}
 @media(max-width:700px){.history-rows{grid-template-columns:1fr}.history-toolbar button,.history-import{font-size:7px;padding:6px}}
+
+.calibration-confirm{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:8px;margin:8px 0}
+.calibration-confirm input{accent-color:var(--accent)}
