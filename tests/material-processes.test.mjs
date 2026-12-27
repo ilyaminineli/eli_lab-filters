@@ -87,7 +87,7 @@ test("film development and silver-gelatin printing preserve valid typed fields",
   {type:"silver-gelatin-print",parameters:{paperProfile:"fibre-silver-warm",exposureStops:.1}},
   {type:"scanner-capture",parameters:{sensorNoise:0}}
  ],7);
- assert.deepEqual(result.diagnostics.map(entry=>entry.representation),[
+ assert.deepEqual(Array.from(result.diagnostics,entry=>entry.representation),[
   "negative-density","paper-reflectance","linear-radiance"
  ]);
  assert.ok(result.diagnostics.every(entry=>entry.stats.nonFiniteValues===0));
