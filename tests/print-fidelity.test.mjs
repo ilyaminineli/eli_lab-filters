@@ -93,6 +93,19 @@ test("AM geometric screens and FM stochastic screens produce deterministic textu
  assert.deepEqual(Array.from(fmA.data),Array.from(fmB.data),"same seed must reproduce the same stochastic screen");
 });
 
+
+test("screen angles and plate registration remain independent geometric controls",()=>{
+ const defaultScreen=render({edgeSpread:0,paperSpread:0,registration:0},67).state.fields.get("print@2");
+ const angled=render({edgeSpread:0,paperSpread:0,registration:0,screenAngles:[0,15,45,75]},67).state.fields.get("print@2");
+ assert.deepEqual(Array.from(angled.metadata.screenAngles),[0,15,45,75]);
+ let screenDifference=0;
+ for(let i=0;i<defaultScreen.data.length;i++)screenDifference+=Math.abs(defaultScreen.data[i]-angled.data[i]);
+ assert.ok(screenDifference>1,"rotating the plate screens should alter the halftone geometry");
+ const registered=render({registration:1,edgeSpread:0,paperSpread:0},67).state.fields.get("print@2");
+ assert.deepEqual(defaultScreen.metadata.plateOffsets,[[0,0],[0,0],[0,0],[0,0]]);
+ assert.ok(registered.metadata.plateOffsets.some(([x,y])=>Math.abs(x)+Math.abs(y)>0));
+});
+
 test("ink trapping changes multi-ink overprints monotonically",()=>{
  const efficient=render({trapEfficiency:1,edgeSpread:0,paperSpread:0},29).state.fields.get("print@2");
  const reduced=render({trapEfficiency:.55,edgeSpread:0,paperSpread:0},29).state.fields.get("print@2");
