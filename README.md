@@ -14,6 +14,11 @@ Profile libraries are separate from processing code:
 - **Video standards:** NTSC VHS, PAL VHS and S-VHS/Y-C; the tape pass models simplified Y/C separation, bandwidth limits, chroma delay/bleed, phase error, line jitter, dropouts, tracking and head switching.
 - **CRT profiles:** consumer television, studio monitor and arcade cabinet; aperture-grille, shadow-mask and slot-mask patterns.
 
+## Unified look contract and HENKEI workflow
+Every preset has a local, deterministic preview recipe (kind, palette, seed) and one serializable effect chain. Preview thumbnails are generated locally, so no preset depends on remote image services. ELI_LOOK v1 JSON exports versioned effect descriptors with stable IDs, order, stage, enabled state, seed and parameters, plus preview metadata and HENKEI capability declarations. Unknown effect types are rejected on import rather than silently omitted.
+
+HENKEI is the intended host workflow: FILTERS is a reference/preset authoring laboratory, not a second editor to embed. HENKEI's MATERIAL workspace should consume ELI_LOOK as native project effect descriptors through its existing render registry and shared ELIHK state. Current HENKEI analogue effect primitives can represent halation, light leak, gate weave, grain, haze, dust/scratches, scanlines and exposure line; lens, full film-stock response, tape, CCD, CRT, optical diffusion, surface grime and xerox algorithms require native registry implementations before their full looks can be imported without loss. Keep layer-local MATERIAL effects separate from future scene-level final-output finishing.
+
 ## M2.5 optical and surface emulation
 Four dedicated stages make the reference-driven optical finish independently adjustable:
 - **Highlight Halation:** extracts high-luminance regions, applies a soft highlight knee and composites three warm, multi-radius scattering layers. Film-stock halation can also invoke the same model at a restrained level.
