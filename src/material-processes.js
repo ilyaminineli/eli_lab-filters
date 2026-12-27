@@ -8,7 +8,11 @@ const PROCESS_DEFS={
  "film-develop":{version:1,domain:"raster-field",input:"linear-radiance",output:"negative-density",name:"Photochemical film development"},
  "silver-gelatin-print":{version:1,domain:"raster-field",input:"negative-density",output:"paper-reflectance",name:"Negative-to-paper exposure"},
  "digital-to-paper":{version:1,domain:"raster-field",input:"linear-radiance",output:"paper-reflectance",name:"Digital image to ink/paper transfer"},
- "ink-separation":{version:1,domain:"raster-field",input:"linear-radiance",output:"ink-coverage",name:"Colour plate separation"},
+ "ink-separation":{version:1,domain:"raster-field",input:"linear-radiance",output:"ink-coverage",name:"CMYK colour separation"},
+ "spot-colour-separation":{version:1,domain:"raster-field",input:"linear-radiance",output:"ink-coverage",name:"Named spot-colour master generation"},
+ "risograph-spot-transfer":{version:1,domain:"raster-field",input:"ink-coverage",output:"paper-reflectance",name:"Risograph spot-master transfer"},
+ "offset-transfer":{version:1,domain:"raster-field",input:"ink-coverage",output:"paper-reflectance",name:"Offset press transfer"},
+ "stencil-transfer":{version:1,domain:"raster-field",input:"ink-coverage",output:"paper-reflectance",name:"Stencil duplicator transfer"},
  "risograph-transfer":{version:1,domain:"raster-field",input:"ink-coverage",output:"paper-reflectance",name:"Multi-plate ink transfer"},
  "paper-surface":{version:1,domain:"raster-field",input:"paper-reflectance",output:"paper-reflectance",name:"Paper fibre and tooth"},
  "xerox-generation":{version:1,domain:"raster-field",input:"paper-reflectance",output:"paper-reflectance",name:"Electrophotographic copy generation"},
@@ -234,6 +238,57 @@ function processInkSeparation(input,p,seed){
  output.metadata={operator:"subtractive-colour-separation",blackGeneration,seed};
  return output;
 }
+function processSpotColourSeparation(input,p,seed){
+ if(input.representation!=="linear-radiance")throw new TypeError("Spot-colour separation requires linear-radiance");
+ const spots=Array.isArray(p.spots)&&p.spots.length?p.spots:[{id:"black",name:"Black",ink:[.04,.04,.04]}];
+ if(spots.length>8)throw new RangeError("A spot-colour job supports at most eight masters");
+ const channels=spots.length+1,names=spots.map((spot,index)=>"spot:"+String(spot.id||("master-"+(index+1)))),output=F.createField("ink-coverage / spot masters",input.width,input.height,channels,{representation:"ink-coverage",units:"fractional-coverage",channelNames:names.concat("alpha"),range:{min:0,max:1},alphaChannel:channels-1});
+ const src=input.data,d=output.data;
+ for(let i=0,j=0;i<src.length;i+=4,j+=channels){
+  for(let plate=0;plate<spots.length;plate++){
+   const ink=spots[plate].ink||[0,0,0],dr=src[i]-Number(ink[0]),dg=src[i+1]-Number(ink[1]),db=src[i+2]-Number(ink[2]);
+   const distance=Math.sqrt(.2126*dr*dr+.7152*dg*dg+.0722*db*db);
+   d[j+plate]=clamp((1-distance/Math.sqrt(.2126+.7152+.0722))*Number(spots[plate].strength??1));
+  }
+  d[j+channels-1]=src[i+3];
+ }
+ output.metadata={operator:"named-spot-colour-master-generation",seed,plates:spots.map((spot,index)=>({index,id:String(spot.id||"master-"+(index+1)),name:String(spot.name||spot.id||"Spot "+(index+1)),ink:(spot.ink||[0,0,0]).slice(0,3)}))};
+ return output;
+}
+function processSpotInkTransfer(input,p,seed,workflow){
+ if(input.representation!=="ink-coverage"||input.alphaChannel!==input.channels-1||input.channels<2)throw new TypeError(workflow+" transfer requires named ink-coverage masters");
+ const plates=input.channels-1,meta=input.metadata?.plates||[],paper=resolvePaper(p),w=input.width,h=input.height,src=input.data;
+ const output=createOutputLike(input,workflow+" / "+input.name,"paper-reflectance","relative-reflectance"),d=output.data,rng=seeded(seed);
+ const frequency=Math.max(.005,Math.min(.5,Number(p.screenFrequency??72)/1000)),mode=p.screenMode==="fm"||p.screenMode===1?1:0;
+ const registration=Math.max(0,Number(p.registration??.5)),angleBase=Number(p.screenAngle??15)*Math.PI/180;
+ const noises=mode?Array.from({length:plates},(_,i)=>makeNoiseGrid(Math.max(8,Math.ceil(w/2)),Math.max(8,Math.ceil(h/2)),seeded(seed+i*3571+19))):null;
+ const offsets=Array.from({length:plates},(_,i)=>[(Math.sin(i*2.399)*registration*.45),(Math.cos(i*2.399)*registration*.45)]);
+ const masks=[];
+ for(let plate=0;plate<plates;plate++){
+  const mask=new Float32Array(w*h),[dx,dy]=offsets[plate],angle=angleBase+plate*Math.PI/Math.max(1,plates),cos=Math.cos(angle),sin=Math.sin(angle);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const coverage=clamp(samplePlane(src,w,h,input.channels,x+dx,y+dy,plate)),grown=clamp(coverage+Number(p.dotGain??.1)*coverage*(1-coverage));
+   if(mode){const threshold=.5+noiseAt(noises[plate],x,y,w,h)*.22;mask[y*w+x]=grown>threshold?1:0;}
+   else{const u=(x*cos+y*sin)*frequency,v=(-x*sin+y*cos)*frequency,fx=(u-Math.floor(u))-.5,fy=(v-Math.floor(v))-.5;mask[y*w+x]=1-smoothstep(Math.sqrt(grown/Math.PI)-.02,Math.sqrt(grown/Math.PI)+.02,Math.sqrt(fx*fx+fy*fy));}
+  }
+  masks.push(mask);
+ }
+ const inkColours=meta.map(item=>item.ink||[0,0,0]);
+ for(let pixel=0;pixel<w*h;pixel++){
+  const o=pixel*4;
+  for(let c=0;c<3;c++){
+   let reflectance=paper.whitePoint[c];
+   for(let plate=0;plate<plates;plate++){
+    const colour=inkColours[plate]||[0,0,0],absorb=1-clamp(Number(colour[c]??0)),deposit=clamp(masks[plate][pixel]*Number(p.inkDensity??.9));
+    reflectance*=Math.max(.001,1-deposit*absorb*(paper.inkAbsorption?.[c]??1));
+   }
+   d[o+c]=clamp(reflectance*(1+(rng()-.5)*paper.fiberStrength*.06));
+  }
+  d[o+3]=src[pixel*input.channels+input.alphaChannel];
+ }
+ output.metadata={operator:workflow+"-spot-master-transfer",workflow,seed,plateCount:plates,plateNames:meta.map(item=>item.name),plateOffsets:offsets,screenMode:mode?"fm":"am",screenFrequency:frequency*1000,paper:paper.id};
+ return output;
+}
 function processRisographTransfer(input,p,seed){
  if(input.representation!=="ink-coverage"||input.channels!==5||input.alphaChannel!==4)throw new TypeError("Risograph transfer requires five-channel CMYK coverage with alpha");
  const system=resolveProfile(P.PRINT_SYSTEMS,p.printSystem,p.__profileSnapshots?.printSystem),paper=resolvePaper(p),w=input.width,h=input.height,src=input.data;
@@ -438,6 +493,10 @@ function applyMaterialProcess(state,node){
   case"silver-gelatin-print":output=processPaperPrint(input,p,seed);break;
   case"digital-to-paper":output=processDigitalToPaper(input,p,seed);break;
   case"ink-separation":output=processInkSeparation(input,p,seed);break;
+  case"spot-colour-separation":output=processSpotColourSeparation(input,p,seed);break;
+  case"risograph-spot-transfer":output=processSpotInkTransfer(input,p,seed,"risograph");break;
+  case"offset-transfer":output=processSpotInkTransfer(input,p,seed,"offset");break;
+  case"stencil-transfer":output=processSpotInkTransfer(input,p,seed,"stencil");break;
   case"risograph-transfer":output=processRisographTransfer(input,p,seed);break;
   case"paper-surface":output=processPaperSurface(input,p,seed);break;
   case"xerox-generation":output=processXerox(input,p,seed);break;
