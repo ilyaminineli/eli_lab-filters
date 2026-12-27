@@ -58,6 +58,12 @@ const LOOKS = [
   ["xerox-generation",{machineProfile:0,paperProfile:4,generations:3}],
   ["scanner-capture",{redGain:1.01,greenGain:1,blueGain:.965,exposureStops:0,sensorNoise:.012}]
  ]},
+ {id:"risograph-three-plate",name:"RISOGRAPH / THREE-PLATE",type:"PRINT TRANSFER",description:"Independent CMY coverage, angled halftone screens, plate drift and paper absorption",chain:[
+  ["ink-separation",{}],
+  ["risograph-transfer",{printSystem:0,paperProfile:2,blackGeneration:.28,registration:.9,dotGain:.14,inkDensity:.88,screenFrequency:72,screenMode:0}],
+  ["paper-surface",{paperProfile:2,strength:.64,seed:902}],
+  ["scanner-capture",{redGain:1.025,greenGain:1,blueGain:.96,exposureStops:0,sensorNoise:.006}]
+ ]},
  {id:"soft-dirty-negative",name:"SILVER GELATIN / MATTE COTTON",type:"MONOCHROME PRINT",description:"Panchromatic negative, fibre-based paper response and scanned surface structure",chain:[
   ["crisp-diffusion",{radius:2.4,strength:.065,clarity:.08,highlightProtect:.68}],
   ["film-develop",{filmProfile:5,exposureStops:-.08}],
@@ -95,6 +101,8 @@ const EFFECTS = {
  "paper-surface":{name:"Paper Fibre / Surface Tooth",family:"SURFACE",domain:"material",defaults:{paperProfile:0,strength:.4,seed:31},controls:{paperProfile:choice(["Resin-coated colour gloss","Warm fibre-based silver gelatin","Matte cotton rag","Uncoated newsprint","Warm office copier stock"]),strength:range(0,1,.01),seed:range(1,99999,1)}},
  "xerox-generation":{name:"Xerographic Generation",family:"REPROGRAPHY",domain:"material",defaults:{machineProfile:0,paperProfile:4,generations:2},controls:{machineProfile:choice(["Office copier / first generation","Office copier / second generation","Low-cost copy shop"]),paperProfile:choice(["Resin-coated colour gloss","Warm fibre-based silver gelatin","Matte cotton rag","Uncoated newsprint","Warm office copier stock"]),generations:range(1,6,1)}},
  "scanner-capture":{name:"Flatbed Scanner Capture",family:"CAPTURE",domain:"material",defaults:{redGain:1.01,greenGain:1,blueGain:.97,exposureStops:0,sensorNoise:.004},controls:{redGain:range(.8,1.2,.005),greenGain:range(.8,1.2,.005),blueGain:range(.8,1.2,.005),exposureStops:range(-2,2,.05),sensorNoise:range(0,.08,.001)}},
+ "ink-separation":{name:"CMY Plate Separation",family:"REPROGRAPHY",domain:"material",defaults:{},controls:{}},
+ "risograph-transfer":{name:"Risograph / Offset Ink Transfer",family:"REPROGRAPHY",domain:"material",defaults:{printSystem:0,paperProfile:2,blackGeneration:.28,registration:.85,dotGain:.14,inkDensity:.88,screenFrequency:72,screenMode:0},controls:{printSystem:choice(["Three-colour risograph","Sheet-fed offset CMYK","Stencil duplicator / rough spot ink"]),paperProfile:choice(["Resin-coated colour gloss","Warm fibre-based silver gelatin","Matte cotton rag","Uncoated newsprint","Warm office copier stock"]),blackGeneration:range(0,1,.01),registration:range(0,3,.05),dotGain:range(0,.5,.01),inkDensity:range(.2,1,.01),screenFrequency:range(24,180,1),screenMode:choice(["AM / angled halftone","FM / stochastic dots"])}},
  exposure:{name:"Exposure / Tone",family:"PHOTO",defaults:{brightness:1,contrast:1,saturation:1},controls:{brightness:range(0.3,1.8),contrast:range(0.3,2.2),saturation:range(0,2.2)}},
  lens:{name:"Lens & Chromatic Optics",family:"OPTICS",defaults:{profile:0,distortion:0,chromatic:0,vignette:0,softness:0},controls:{profile:choice(["Neutral / modern","Vintage spherical","Anamorphic","Portrait swirl","Wide-angle / edge stretch"]),distortion:range(-0.18,0.18,0.002),chromatic:range(0,3,0.05),vignette:range(0,1),softness:range(0,1)}},
  film:{name:"Film Emulsion",family:"FILM",defaults:{stock:0,grain:0.15,grainSize:0.35,chromaGrain:0.08,halation:0,toe:0.15,shoulder:0.2,temperature:0,tint:0,fade:0,crossProcess:0},controls:{stock:choice(["Neutral negative","Daylight negative / 250D inspired","Tungsten negative / 500T inspired","Colour reversal / E-100 inspired","Portrait negative / 400H inspired","Faded consumer colour"]),grain:range(0,1),grainSize:range(0,1),chromaGrain:range(0,1),halation:range(0,1),toe:range(0,0.6),shoulder:range(0,0.7),temperature:range(-0.5,0.5),tint:range(-0.5,0.5),fade:range(0,0.7),crossProcess:range(0,1)}},
