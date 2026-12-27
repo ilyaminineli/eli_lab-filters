@@ -26,7 +26,9 @@ test("patch measurements recover neutral scan and export provenance",()=>{
  assert.equal(result.quality.physicalReference,true);
  assert.equal(result.measurements.length,3);
  assert.ok(Math.abs(result.measurements[0].measured[0]-245/255)<.01);
- assert.equal(result.scan.stock,"test-stock");\n const unconfirmed=C.analyzeScan(scan,chart,corners);\n assert.equal(unconfirmed.quality.physicalReference,false);
+ assert.equal(result.scan.stock,"test-stock");
+ const unconfirmed=C.analyzeScan(scan,chart,corners);
+ assert.equal(unconfirmed.quality.physicalReference,false);
  assert.equal(JSON.parse(C.exportCalibration(result)).schema,"eli-lab-print-calibration");
 });
 test("chart generator produces fifteen labelled patches and four registration fiducials",()=>{
