@@ -60,7 +60,7 @@ const LOOKS = [
  ]},
  {id:"risograph-three-plate",name:"RISOGRAPH / THREE-PLATE",type:"PRINT TRANSFER",description:"Independent CMY coverage, angled halftone screens, plate drift and paper absorption",chain:[
   ["ink-separation",{blackGeneration:.28}],
-  ["risograph-transfer",{printSystem:0,paperProfile:2,blackGeneration:.28,registration:.9,dotGain:.14,inkDensity:.88,screenFrequency:72,screenMode:0}],
+  ["risograph-transfer",{printSystem:0,paperProfile:2,registration:.9,dotGain:.14,inkDensity:.88,screenFrequency:72,screenMode:0}],
   ["paper-surface",{paperProfile:2,strength:.64,seed:902}],
   ["scanner-capture",{redGain:1.025,greenGain:1,blueGain:.96,exposureStops:0,sensorNoise:.006}]
  ]},
