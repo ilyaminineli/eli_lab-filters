@@ -167,3 +167,39 @@ test("replay refuses a source with different dimensions",()=>{
  const history=H.createHistory(source);
  assert.throws(()=>H.replayHistory(history,"source",{width:1,height:1},()=>({})),/dimensions do not match/);
 });
+
+test("profile snapshots survive export and are injected into replayed operators",()=>{
+ const history=H.createHistory(source);
+ const filmSnapshot={id:"film-custom",version:4,midExposure:.19,gamma:[.7,.8,.9]};
+ const paperSnapshot={id:"paper-custom",version:7,whitePoint:[.9,.8,.7],inkSpread:1.22};
+ const artifact=H.appendArtifact(history,{
+  label:"Calibrated transfer",engineSeed:912,
+  recipe:[{id:"film",type:"film-develop",seed:null,parameters:{filmProfile:0},profileRefs:[
+   {parameter:"filmProfile",id:filmSnapshot.id,version:filmSnapshot.version,snapshot:filmSnapshot},
+   {parameter:"paperProfile",id:paperSnapshot.id,version:paperSnapshot.version,snapshot:paperSnapshot}
+  ]}]
+ });
+ const exported=H.serializeHistory(history);
+ const imported=H.validateDocument(JSON.parse(JSON.stringify(exported)),source.fingerprint,640,480);
+ let captured=null;
+ H.replayHistory(imported,artifact.id,{width:640,height:480,value:1},()=>({
+  setSource(value){this.source=value;},
+  render(nodes){captured=nodes[0].params.__profileSnapshots;return {width:640,height:480,value:this.source.value};}
+ }));
+ assert.equal(captured.filmProfile.id,"film-custom");
+ assert.equal(captured.filmProfile.version,4);
+ assert.equal(captured.paperProfile.id,"paper-custom");
+ assert.equal(captured.paperProfile.inkSpread,1.22);
+});
+
+test("rejects malformed or changed material profile snapshots",()=>{
+ const history=H.createHistory(source);
+ const artifact=H.appendArtifact(history,{
+  label:"Profiled transfer",recipe:[{id:"film",type:"film-develop",seed:1,parameters:{filmProfile:0},profileRefs:[
+   {parameter:"filmProfile",id:"film-v1",version:1,snapshot:{id:"film-v1",version:1}}
+  ]}]
+ });
+ const exported=H.serializeHistory(history);
+ exported.nodes.find(node=>node.id===artifact.id).recipe[0].profileRefs[0].snapshot.id="different";
+ assert.throws(()=>H.validateDocument(exported,source.fingerprint,640,480),/invalid profile snapshot/);
+});
