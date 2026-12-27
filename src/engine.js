@@ -12,7 +12,7 @@ class RenderEngine{
   for(const node of chain){if(!node.enabled||!EFFECTS[node.type])continue;
    const output=this.buffers[pass%2];if(output===input)throw new Error("Render graph buffer alias detected");
    const ctx=output.getContext("2d",{willReadFrequently:true});ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.filter="none";ctx.clearRect(0,0,this.width,this.height);ctx.drawImage(input,0,0);
-   applyEffect(node.type,input,output,node.params||{},this.scratch,this.seed+(node.seed||pass*97));
+   const params=Object.assign({},EFFECTS[node.type].defaults,node.params||{});\n   applyEffect(node.type,input,output,params,this.scratch,this.seed+(node.seed||pass*97));
    input=output;pass++;
   }
   this.lastOutput=input;return input;
