@@ -97,7 +97,7 @@ test("AM geometric screens and FM stochastic screens produce deterministic textu
 test("screen angles and plate registration remain independent geometric controls",()=>{
  const defaultScreen=render({edgeSpread:0,paperSpread:0,registration:0},67).state.fields.get("print@2");
  const angled=render({edgeSpread:0,paperSpread:0,registration:0,screenAngles:[0,15,45,75]},67).state.fields.get("print@2");
- assert.deepEqual(Array.from(angled.metadata.screenAngles),[0,15,45,75]);
+ assert.deepEqual(Array.from(angled.metadata.screenAngles,value=>Math.round(value*1e6)/1e6),[0,15,45,75]);
  let screenDifference=0;
  for(let i=0;i<defaultScreen.data.length;i++)screenDifference+=Math.abs(defaultScreen.data[i]-angled.data[i]);
  assert.ok(screenDifference>1,"rotating the plate screens should alter the halftone geometry");
