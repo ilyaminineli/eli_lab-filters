@@ -51,11 +51,19 @@ Current process sequence:
 | `digital-to-paper` | linear-radiance | paper-reflectance | Direct ink/toner coverage transfer to a specified substrate |
 | `paper-surface` | paper-reflectance | paper-reflectance | Low/mid-frequency fibre variation, tooth and directional surface texture |
 | `ink-separation` | linear-radiance | ink-coverage | CMYK separation with independent C/M/Y/K planes and preserved alpha |
-| `risograph-transfer` | ink-coverage | paper-reflectance | Four independently registered CMYK plates, AM angled halftone or FM stochastic dots, dot gain and spectral ink absorption |
+| `risograph-transfer` | ink-coverage | paper-reflectance | Four independent registration transforms; rotated circular AM dot cells or seeded spatial FM microdots; dot gain; sequential overprint transfer efficiency and compensation; edge growth; spectral ink absorption; substrate scatter |
 | `xerox-generation` | paper-reflectance | paper-reflectance | Scanner-density threshold, toner coverage, edge spread, background lift, generation-specific noise and repeated copy degradation |
 | `scanner-capture` | paper-reflectance | linear-radiance | Per-channel gain, exposure and sensor noise on a flatbed-capture path |
 
 The graph may be interleaved with the legacy Canvas 2D effect chain. When a legacy RGB effect follows a material process, the active material representation is explicitly rendered back to a Canvas image; a subsequent material stage starts a fresh linear-radiance field from that image. The conversion is visible in the resulting stage history, rather than hidden inside a process operator.
+
+### 3.1 Print-transfer model
+
+The print operator now evaluates each plate independently. AM screening uses a rotated periodic cell per plate with antialiased circular dot geometry; near-solid cells close toward a square fill to avoid persistent pinholes. FM screening uses a seeded, spatially correlated threshold field rather than independent per-pixel white noise. Plate phase and source registration are kept separate, so angle and displacement remain inspectable.
+
+Wet-on-wet trapping is modeled as sequential transfer efficiency over prior deposited plates, with a separate compensation control. Edge interaction expands screened ink masks locally before overprint evaluation. Paper profiles contribute spectral ink-absorption multipliers, lateral spread and a bounded subsurface-scatter term. These coefficients are deterministic approximations, not calibrated press measurements or time-dependent ink-drying simulation.
+
+`tests/fixtures/print-reference-chart.json` defines the reference target; `tests/print-fidelity.test.mjs` covers process primaries, K generation, AM/FM texture, deterministic output, trapping monotonicity, local edge spread, substrate differences, alpha and numerical health. The chart deliberately includes both flat patches and spatial features so a future measured scan can replace or augment the synthetic reference without changing the acceptance interface.
 
 ## 4. Profiles are not effects
 
