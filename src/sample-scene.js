@@ -1,4 +1,5 @@
-import {seeded} from "./utils.js";
+(function(global){
+const {seeded}=window.ELIFiltersUtils;
 function svgCanvas(markup,width,height){return new Promise((resolve,reject)=>{const blob=new Blob([markup],{type:"image/svg+xml"}),url=URL.createObjectURL(blob),img=new Image();img.onload=()=>{const c=document.createElement("canvas");c.width=width;c.height=height;c.getContext("2d").drawImage(img,0,0,width,height);URL.revokeObjectURL(url);resolve(c);};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Sample SVG could not be decoded"));};img.src=url;});}
 function svg(width,height,body,defs=""){return '<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><defs>'+defs+'</defs>'+body+'</svg>';}
 function rasterPlate(width,height){
@@ -13,7 +14,7 @@ function rasterPlate(width,height){
  for(let i=0;i<d.length;i+=4){if(d[i+3]===0)continue;const n=(rng()-.5)*16;d[i]=Math.max(0,Math.min(255,d[i]+n));d[i+1]=Math.max(0,Math.min(255,d[i+1]+n));d[i+2]=Math.max(0,Math.min(255,d[i+2]+n));}
  x.putImageData(im,0,0);return c;
 }
-export async function createSampleScene(width=1280,height=900){
+async function createSampleScene(width=1280,height=900){
  const defs='<linearGradient id="bg" x2="1" y2="1"><stop stop-color="#9f201b"/><stop offset=".54" stop-color="#c84b32"/><stop offset="1" stop-color="#e9a15e"/></linearGradient>';
  const layers=[];
  layers.push({id:"ambience",name:"01 / AMBIENT BACKDROP",kind:"SVG / BASE",visible:true,opacity:1,blend:"source-over",canvas:await svgCanvas(svg(width,height,'<rect width="1280" height="900" fill="url(#bg)"/><path d="M0 160 L490 65 L640 500 L0 650Z" fill="#142b2a"/><path d="M0 215 L520 110 M0 290 L550 175 M0 370 L580 250 M0 455 L600 335" fill="none" stroke="#0b1515" stroke-width="12"/><ellipse cx="1000" cy="420" rx="450" ry="520" fill="#f4ad65" opacity=".16"/>',defs),width,height)});
@@ -24,4 +25,6 @@ export async function createSampleScene(width=1280,height=900){
  layers.push({id:"wire",name:"06 / WIRE & OPTICAL MARKS",kind:"SVG / OVERLAY",visible:true,opacity:.84,blend:"source-over",canvas:await svgCanvas(svg(width,height,'<g fill="none" stroke="#111817" stroke-width="7" opacity=".86"><path d="M0 120 L410 205 L550 160 L725 210"/><path d="M0 225 L245 160 L410 205"/><path d="M520 0 L590 170 L660 210 L820 185"/><path d="M880 0 L840 170 L900 230 L1030 205"/><path d="M0 830 L400 720 L590 760 L880 690 L1280 770"/></g><g fill="#101718"><circle cx="410" cy="205" r="13"/><circle cx="660" cy="210" r="11"/><circle cx="900" cy="230" r="10"/></g><text x="42" y="70" font-family="monospace" font-size="22" fill="#f0d7ad" letter-spacing="3">ELI LAB / FIELD IMAGE 03</text><text x="42" y="860" font-family="monospace" font-size="20" fill="#f0d7ad" letter-spacing="2">PATHS CROSSING — STATION STUDY</text>'),width,height)});
  return layers;
 }
-export function composeScene(layers,width=1280,height=900){const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");for(const layer of layers){if(!layer.visible)continue;ctx.save();ctx.globalAlpha=layer.opacity??1;ctx.globalCompositeOperation=layer.blend||"source-over";ctx.drawImage(layer.canvas,0,0,width,height);ctx.restore();}return canvas;}
+function composeScene(layers,width=1280,height=900){const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");for(const layer of layers){if(!layer.visible)continue;ctx.save();ctx.globalAlpha=layer.opacity??1;ctx.globalCompositeOperation=layer.blend||"source-over";ctx.drawImage(layer.canvas,0,0,width,height);ctx.restore();}return canvas;}
+global.ELIFiltersScene={createSampleScene,composeScene};
+})(window);
