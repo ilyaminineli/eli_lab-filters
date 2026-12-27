@@ -10,12 +10,14 @@ function loadSource(canvas,name){engine.setSource(canvas);$("#previewFrame").sty
 function rebuildScene(){if(layers.length)loadSource(composeScene(layers),"SAMPLE SCENE / PATHS CROSSING");}
 function render(){
  const output=$("#outputCanvas"),ctx=output.getContext("2d");
+ ctx.clearRect(0,0,output.width,output.height);
  try{
-  const result=engine.render(chain);ctx.clearRect(0,0,output.width,output.height);
+  const result=engine.render(chain);
   if(result)ctx.drawImage(result,0,0);
   renderMicroscope();updatePreviewMode();
  }catch(error){
   renderMicroscope();status("PROCESS ERROR / "+error.message);
+  updatePreviewMode();
  }
 }
 function drawMaterialThumbnail(field,canvas){
@@ -55,7 +57,7 @@ function renderMicroscope(){
   const statsText=document.createElement("small");
   const lum=stats.luminance,alpha=stats.alpha;
   const range=stats.channelStats.slice(0,3).map(x=>x.min===null?"—":x.min.toFixed(3)+"…"+x.max.toFixed(3)).join(" / ");
-  statsText.textContent="LUMA "+(lum?.mean===null||!lum?.mean?"—":lum.mean.toFixed(3))+" · RGB "+range+" · ALPHA "+(alpha?.mean===null?"—":alpha.mean.toFixed(3))+" · NON-FINITE "+stats.nonFiniteValues;
+  statsText.textContent="LUMA "+(lum?.mean===null||lum?.mean===undefined?"—":lum.mean.toFixed(3))+" · RGB "+range+" · ALPHA "+(alpha?.mean===null||alpha?.mean===undefined?"—":alpha.mean.toFixed(3))+" · NON-FINITE "+stats.nonFiniteValues;
   const transition=document.createElement("small");transition.className="microscope-transition";transition.textContent=entry.input+"  →  "+entry.output;
   info.append(title,rep,statsText,transition);
   const stateLabel=document.createElement("span");stateLabel.className="microscope-validity";stateLabel.textContent=entry.valid?"VALID":"INVALID";
