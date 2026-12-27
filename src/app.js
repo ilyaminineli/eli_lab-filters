@@ -144,11 +144,11 @@ function commitArtifact(){
   const recipe=chain.map((node,index)=>({
    id:node.id||"process-"+(index+1),type:node.type,version:EFFECTS[node.type]?.version||1,
    domain:EFFECTS[node.type]?.domain||"legacy",enabled:node.enabled!==false,
-   seed:Number(node.seed??(engine.seed+index*97)),parameters:clone(Object.assign({},EFFECTS[node.type]?.defaults||{},node.params||{}))
+   seed:node.seed??null,parameters:clone(Object.assign({},EFFECTS[node.type]?.defaults||{},node.params||{}))
   }));
-  const lastMaterial=diagnostics.filter(entry=>entry.type!=="source").at(-1);
+  const lastMaterial=diagnostics.filter(entry=>entry.type!=="source").at(-1),lastStage=chain.filter(node=>node.enabled!==false).at(-1);
   const artifact=History.appendArtifact(history,{
-   label,recipe,engineSeed:engine.seed,outputRepresentation:lastMaterial?.representation||"display-rgb",
+   label,recipe,engineSeed:engine.seed,outputRepresentation:lastStage&&EFFECTS[lastStage.type]?.domain==="material"?(lastMaterial?.representation||"unknown-material"):"display-rgb",
    diagnostics:compactDiagnostics(diagnostics),createdAt:new Date().toISOString(),
    note:"Committed from the FILTERS process workspace."
   });
@@ -218,7 +218,7 @@ function importHistoryFile(file){
  };
  reader.readAsText(file);
 }
-function updatePreviewMode(){const wipeEl=$("#sourceWipe"),line=$("#wipeLine"),shownWipe=view==="source"?100:wipe;wipeEl.style.clipPath="inset(0 "+(100-shownWipe)+"% 0 0)";wipeEl.style.display=view==="output"?"none":"block";line.style.display=view==="compare"?"flex":"none";line.style.left=wipe+"%";$("#outputCanvas").style.visibility=view==="source"?"hidden":"visible";$("#previewLabel").textContent=view==="compare"?"SOURCE / OUTPUT WIPE":view.toUpperCase();$("#wipeRange").disabled=view!=="compare";}
+function updatePreviewMode(){const wipeEl=$("#sourceWipe"),line=$("#wipeLine"),shownWipe=view==="source"?100:wipe;wipeEl.style.clipPath="inset(0 "+(100-shownWipe)+"% 0 0)";wipeEl.style.display=view==="output"?"none":"block";line.style.display=view==="compare"?"flex":"none";line.style.left=wipe+"%";$("#outputCanvas").style.visibility=view==="source"?"hidden":"visible";$("#previewLabel").textContent=view==="compare"?"COMPARE / "+compareLabel+" ↔ CURRENT":view.toUpperCase();$("#wipeRange").disabled=view!=="compare";}
 function allLooks(){let saved=[];try{saved=JSON.parse(localStorage.getItem("eli-filters-saved-looks")||"[]");}catch{}return [...LOOKS,...saved];}
 function drawLookPreview(canvas,look){
  const w=canvas.width,h=canvas.height,ctx=canvas.getContext("2d");
