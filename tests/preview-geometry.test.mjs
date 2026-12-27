@@ -22,9 +22,9 @@ test("contain viewport matches the true displayed bounds for letterboxed images"
 
 test("wipe pointer mapping ignores letterbox margins and clamps to the image",()=>{
  const rect=G.containRect(1200,600,3000,1000);
- assert.equal(G.percentFromClientX(600,100,rect),0);
- assert.equal(G.percentFromClientX(700,100,rect),0);
- assert.equal(G.percentFromClientX(700,100,rect),0);
+ assert.equal(G.percentFromClientX(90,100,rect),0);
+ assert.equal(G.percentFromClientX(700,100,rect),50);
+ assert.equal(G.percentFromClientX(1300,100,rect),100);
  assert.equal(G.percentFromClientX(700,100,{left:0,top:0,width:1000,height:500}),60);
  assert.equal(G.percentFromClientX(1300,100,rect),100);
 });
