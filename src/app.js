@@ -362,6 +362,10 @@ $("#importLook").onchange=e=>{
  };
  reader.readAsText(file);
 };
+$("#commitArtifact").onclick=commitArtifact;
+$("#exportHistory").onclick=exportHistory;
+$("#importHistory").onchange=e=>{importHistoryFile(e.target.files?.[0]);e.target.value="";};
+$("#compareOriginal").onclick=compareOriginal;
 $("#exportImage").onclick=()=>{const data=engine.exportPNG(chain);if(!data){status("NO OUTPUT");return;}const a=document.createElement("a");a.download="eli-lab-filters.png";a.href=data;a.click();status("PNG EXPORTED");};
 $("#previewFrame").addEventListener("dragover",e=>{e.preventDefault();$("#previewFrame").classList.add("drag-over");});$("#previewFrame").addEventListener("dragleave",()=>$("#previewFrame").classList.remove("drag-over"));$("#previewFrame").addEventListener("drop",e=>{e.preventDefault();$("#previewFrame").classList.remove("drag-over");const file=e.dataTransfer.files?.[0];if(file&&file.type.startsWith("image/")){$("#imageInput").files=e.dataTransfer.files;$("#imageInput").dispatchEvent(new Event("change"));}});
 async function init(){try{layers=await createSampleScene();renderLayers();rebuildScene();renderLookList();applyLook(LOOKS[0]);status("LOCAL PROCESSING / READY");}catch(error){console.error(error);status("SAMPLE SCENE ERROR");}}
