@@ -236,41 +236,84 @@ function processInkSeparation(input,p,seed){
 function processRisographTransfer(input,p,seed){
  if(input.representation!=="ink-coverage"||input.channels!==5||input.alphaChannel!==4)throw new TypeError("Risograph transfer requires five-channel CMYK coverage with alpha");
  const system=resolveProfile(P.PRINT_SYSTEMS,p.printSystem),paper=resolvePaper(p),w=input.width,h=input.height,src=input.data;
- const output=createOutputLike(input,"risograph-print / "+system.id,"paper-reflectance","relative-reflectance");
+ const output=createOutputLike(input,"registered-print / "+system.id,"paper-reflectance","relative-reflectance");
  const d=output.data,rng=seeded(seed),registration=Math.max(0,Number(p.registration??system.registration));
  const dotGain=clamp(p.dotGain??system.dotGain),inkDensity=clamp(p.inkDensity??system.inkDensity);
- const frequency=Number(p.screenFrequency??system.screenFrequency)/1000;
+ const frequency=Math.max(.005,Math.min(.5,Number(p.screenFrequency??system.screenFrequency)/1000));
  const mode=Number(p.screenMode??(system.screenMode==="fm"?1:0));
- const angles=[15,75,0,45].map(x=>x*Math.PI/180);
+ const angles=(p.screenAngles||[15,75,0,45]).map(value=>Number(value)*Math.PI/180);
  const offsets=[[-.72,.2],[.43,-.36],[.16,.64],[0,0]].map(([x,y])=>[x*registration,y*registration]);
- const absorb=system.absorption;
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const i=(y*w+x)*5,o=(y*w+x)*4,plates=[];
-  for(let plate=0;plate<4;plate++){
-   const [dx,dy]=offsets[plate],coverage=clamp(samplePlane(src,w,h,5,x+dx,y+dy,plate));
+ const trapEfficiency=clamp(p.trapEfficiency??system.trapEfficiency??.86);
+ const trapCompensation=clamp(p.trapCompensation??system.trapCompensation??.3);
+ const edgeSpread=Math.max(0,Math.min(3,Number(p.edgeSpread??system.edgeSpread??.8)));
+ const edgeInteraction=clamp(p.edgeInteraction??1);
+ const paperSpread=Math.max(0,Math.min(2,Number(p.paperSpread??paper.inkSpread??.5)));
+ const absorb=system.absorption,plateMasks=[];
+ const fmNoise=mode===1?Array.from({length:4},(_,plate)=>makeNoiseGrid(Math.max(8,Math.ceil(w/2)),Math.max(8,Math.ceil(h/2)),seeded(seed+plate*3571+97))):null;
+ for(let plate=0;plate<4;plate++){
+  const mask=new Float32Array(w*h),[dx,dy]=offsets[plate],angle=angles[plate]??0,cos=Math.cos(angle),sin=Math.sin(angle);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const coverage=clamp(samplePlane(src,w,h,5,x+dx,y+dy,plate));
    const grown=clamp(coverage+dotGain*coverage*(1-coverage)*1.35);
    let deposit;
-   if(mode===1)deposit=grown>rng()?1:0;
-   else{
-    const angle=angles[plate],u=(x*Math.cos(angle)+y*Math.sin(angle))*frequency*Math.PI*2;
-    const v=(-x*Math.sin(angle)+y*Math.cos(angle))*frequency*Math.PI*2;
-    const screen=.5+.25*(Math.sin(u)+Math.sin(v));
-    deposit=smoothstep(screen-.12,screen+.12,grown);
+   if(mode===1){
+    const threshold=.5+noiseAt(fmNoise[plate],x,y,w,h)*.24;
+    deposit=grown>threshold?1:0;
+   }else{
+    const u=(x*cos+y*sin)*frequency,v=(-x*sin+y*cos)*frequency;
+    const fx=((u-Math.floor(u))-.5),fy=((v-Math.floor(v))-.5);
+    const radius=Math.sqrt(grown/Math.PI),distance=Math.sqrt(fx*fx+fy*fy);
+    const aa=Math.max(.008,frequency*.72);
+    deposit=1-smoothstep(radius-aa,radius+aa,distance);
+    const squareFill=smoothstep(.92,.995,grown);
+    deposit=clamp(deposit+(1-deposit)*squareFill);
    }
-   plates.push(deposit);
+   mask[y*w+x]=deposit;
   }
+  if(edgeSpread>0&&paperSpread>0){
+   const expanded=dilateSingleChannel(mask,w,h,edgeSpread);
+   const edgeAmount=clamp(edgeInteraction*paperSpread*.42);
+   for(let i=0;i<mask.length;i++)mask[i]=clamp(mask[i]+(expanded[i]-mask[i])*edgeAmount);
+  }
+  plateMasks.push(mask);
+ }
+ const plateCoverage=new Float32Array(w*h*4);
+ for(let pixel=0;pixel<w*h;pixel++){
+  let overlap=0;
+  for(let plate=0;plate<4;plate++){
+   const raw=plateMasks[plate][pixel];
+   const transfer=raw*(1-(1-trapEfficiency)*overlap);
+   const compensated=clamp(transfer*(1+trapCompensation*(1-trapEfficiency)*overlap));
+   plateCoverage[pixel*4+plate]=compensated;
+   overlap=1-(1-overlap)*(1-raw);
+  }
+ }
+ for(let pixel=0;pixel<w*h;pixel++){
+  const o=pixel*4;
   for(let channel=0;channel<3;channel++){
    let density=0;
-   for(let plate=0;plate<4;plate++)density+=plates[plate]*inkDensity*absorb[plate][channel];
+   for(let plate=0;plate<4;plate++)density+=plateCoverage[pixel*4+plate]*inkDensity*absorb[plate][channel];
    const paperGrain=(rng()-.5)*paper.fiberStrength*.08;
-   d[o+channel]=clamp(paper.whitePoint[channel]*Math.pow(10,-density)*(1+paperGrain));
+   const paperAbsorption=paper.inkAbsorption?.[channel]??1;
+   d[o+channel]=clamp(paper.whitePoint[channel]*Math.pow(10,-density*paperAbsorption)*(1+paperGrain));
   }
-  d[o+3]=src[i+4];
+  d[o+3]=src[pixel*5+4];
+ }
+ const scatter=clamp(paper.subsurfaceScatter??0),scatterRadius=Math.max(.25,Math.min(3,paper.subsurfaceScatterRadius??1));
+ if(scatter>0){
+  for(let channel=0;channel<3;channel++){
+   const plane=new Float32Array(w*h);
+   for(let pixel=0;pixel<w*h;pixel++)plane[pixel]=d[pixel*4+channel];
+   const softened=blurSingleChannel(plane,w,h,scatterRadius);
+   for(let pixel=0;pixel<w*h;pixel++)d[pixel*4+channel]=clamp(plane[pixel]*(1-scatter)+softened[pixel]*scatter);
+  }
  }
  output.metadata={
-  operator:"registered-halftone-ink-transfer",profile:system.id,paper:paper.id,seed,
-  screenMode:mode===1?"fm":"am",screenFrequency:frequency*1000,registrationPx:registration,
-  plateOffsets:offsets
+  operator:"registered-cmyk-halftone-transfer",profile:system.id,paper:paper.id,seed,
+  screenMode:mode===1?"fm":"am",screenFrequency:frequency*1000,screenAngles:angles.map(value=>value*180/Math.PI),
+  registrationPx:registration,plateOffsets:offsets,trapEfficiency,trapCompensation,edgeSpread,
+  edgeInteraction,paperSpread,inkAbsorption:paper.inkAbsorption||[1,1,1],subsurfaceScatter:scatter,
+  subsurfaceScatterRadius:scatterRadius
  };
  return output;
 }
