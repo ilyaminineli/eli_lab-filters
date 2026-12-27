@@ -108,19 +108,38 @@ function randomize(){
 $("#randomize").onclick=randomize;$("#variationAmount").oninput=e=>$("#variationValue").textContent=Number(e.target.value).toFixed(2);
 $("#saveLook").onclick=()=>{if(!chain.length){status("NOTHING TO SAVE");return;}const name=prompt("Name this look:","MY ANALOG LOOK");if(!name)return;let saved=[];try{saved=JSON.parse(localStorage.getItem("eli-filters-saved-looks")||"[]");}catch{}saved.push({id:"user-"+Date.now(),name:name.toUpperCase(),type:"USER",description:"User-created signal chain",preview:{version:1,kind:"portrait",palette:{paper:"#756c62",ink:"#181716",light:"#ded3c3",accent:"#4b4c48"},seed:1},chain:chain.map(n=>[n.type,clone(n.params)])});try{localStorage.setItem("eli-filters-saved-looks",JSON.stringify(saved));}catch(error){status("LOCAL STORAGE UNAVAILABLE");return;}renderLookList();status("LOOK SAVED LOCALLY");};
 $("#resetLook").onclick=()=>{chain=[];selected=null;renderStack();renderInspector();render();status("SIGNAL CHAIN CLEARED");};
+const HENKEI_EFFECT_TYPES={
+ exposure:"tone-exposure",lens:"lens-optics",film:"film-emulsion",bloom:"highlight-bloom",
+ lightLeak:"light-leak",gate:"gate-weave",tape:"tape-transport",sensor:"sensor-response",
+ crt:"crt-display",print:"print-response",osd:"camcorder-osd",halation:"halation",
+ diffusion:"optical-diffusion",grime:"surface-grime",xerox:"xerox-transfer"
+};
+const HENKEI_EFFECT_STATUS={
+ halation:"native",
+ lightLeak:"pending-port",gate:"pending-port",film:"pending-port",
+ exposure:"pending-port",lens:"pending-port",sensor:"pending-port",tape:"pending-port",
+ crt:"pending-port",print:"pending-port",osd:"pending-port",bloom:"pending-port",
+ diffusion:"pending-port",grime:"pending-port",xerox:"pending-port"
+};
 function buildLookDocument(name,lookChain,preview){
+ const lookId=String(name||"custom-look").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+ const effects=lookChain.map((node,index)=>{
+  const sourceType=node.type,hostType=HENKEI_EFFECT_TYPES[sourceType];
+  if(!hostType)throw new Error("No HENKEI type mapping for "+sourceType);
+  return {
+   id:lookId+"-"+hostType+"-"+String(index+1).padStart(2,"0"),
+   type:hostType,sourceType,version:1,enabled:node.enabled!==false,order:index,
+   seed:node.seed??null,stage:node.stage||"finish",
+   parameters:clone(Object.assign({},EFFECTS[sourceType]?.defaults||{},node.params||{})),
+   compatibility:HENKEI_EFFECT_STATUS[sourceType]||"pending-port"
+  };
+ });
  return {
   format:"ELI_LOOK",formatVersion:1,
   source:{application:"ELI LAB FILTERS",contract:"henkei-render-effect-descriptor"},
-  capabilities:{supportedInHenkei:["halation"],pendingInHenkei:["lightLeak","gate","film"],unsupportedInHenkei:["exposure","lens","sensor","tape","crt","print","osd","bloom","diffusion","grime","xerox"]},
-  id:String(name||"custom-look").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),
-  name:String(name||"CUSTOM LOOK"),
+  target:{application:"HENKEI",workspace:"MATERIAL",projectFormat:"ELIHK"},
   preview:clone(preview||{version:1,kind:"portrait",palette:{paper:"#777777",ink:"#151515",light:"#dddddd",accent:"#454545"},seed:1}),
-  effects:lookChain.map((node,index)=>({
-   id:node.id||"effect-"+String(index+1).padStart(2,"0"),
-   type:node.type,version:1,enabled:node.enabled!==false,order:index,seed:null,
-   stage:node.stage||"finish",parameters:clone(Object.assign({},EFFECTS[node.type]?.defaults||{},node.params||{}))
-  }))
+  id:lookId,name:String(name||"CUSTOM LOOK"),effects
  };
 }
 function downloadJSON(filename,value){
@@ -130,8 +149,10 @@ function downloadJSON(filename,value){
 }
 $("#exportLook").onclick=()=>{
  if(!chain.length){status("NOTHING TO EXPORT");return;}
- const exported=buildLookDocument("CUSTOM LOOK",chain,{version:1,kind:"portrait",palette:{paper:"#756c62",ink:"#181716",light:"#ded3c3",accent:"#4b4c48"},seed:1});
- downloadJSON("eli-look.json",exported);status("LOOK EXPORTED / ELI_LOOK 1 · CAPABILITIES DECLARED");
+ try{
+  const exported=buildLookDocument("CUSTOM LOOK",chain,{version:1,kind:"portrait",palette:{paper:"#756c62",ink:"#181716",light:"#ded3c3",accent:"#4b4c48"},seed:1});
+  downloadJSON("eli-look.json",exported);status("LOOK EXPORTED / ELI_LOOK 1 · HENKEI IDS");
+ }catch(error){status("LOOK EXPORT FAILED / "+error.message);}
 };
 $("#importLook").onchange=e=>{
  const file=e.target.files?.[0];if(!file)return;
@@ -140,9 +161,11 @@ $("#importLook").onchange=e=>{
   try{
    const data=JSON.parse(String(reader.result));
    if(data.format!=="ELI_LOOK"||data.formatVersion!==1||!Array.isArray(data.effects))throw new Error("Unsupported ELI_LOOK document");
-   const unsupported=(data.effects||[]).filter(effect=>!EFFECTS[effect.type]);
-   if(unsupported.length)throw new Error("Unsupported FILTERS effect types: "+unsupported.map(x=>x.type).join(", "));
-   const imported=data.effects.map(effect=>({id:uid(),type:effect.type,enabled:effect.enabled!==false,params:Object.assign({},EFFECTS[effect.type].defaults,clone(effect.parameters||{}))}));
+   const imported=data.effects.map(effect=>{
+    const sourceType=effect.sourceType||effect.type;
+    if(!EFFECTS[sourceType])throw new Error("Unsupported FILTERS effect type: "+sourceType);
+    return {id:uid(),type:sourceType,enabled:effect.enabled!==false,params:Object.assign({},EFFECTS[sourceType].defaults,clone(effect.parameters||{}))};
+   });
    chain=imported;selected=chain[0]?.id||null;renderStack();renderInspector();render();status("LOOK IMPORTED / "+data.name);
   }catch(error){status("LOOK IMPORT FAILED / "+error.message);}
   e.target.value="";
