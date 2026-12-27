@@ -11,7 +11,58 @@ function rebuildScene(){if(layers.length)loadSource(composeScene(layers),"SAMPLE
 function render(){const result=engine.render(chain),c=$("#outputCanvas"),ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);if(result)ctx.drawImage(result,0,0);updatePreviewMode();}
 function updatePreviewMode(){const wipeEl=$("#sourceWipe"),line=$("#wipeLine"),shownWipe=view==="source"?100:wipe;wipeEl.style.clipPath="inset(0 "+(100-shownWipe)+"% 0 0)";wipeEl.style.display=view==="output"?"none":"block";line.style.display=view==="compare"?"flex":"none";line.style.left=wipe+"%";$("#outputCanvas").style.visibility=view==="source"?"hidden":"visible";$("#previewLabel").textContent=view==="compare"?"SOURCE / OUTPUT WIPE":view.toUpperCase();$("#wipeRange").disabled=view!=="compare";}
 function allLooks(){let saved=[];try{saved=JSON.parse(localStorage.getItem("eli-filters-saved-looks")||"[]");}catch{}return [...LOOKS,...saved];}
-function renderLookList(){const looks=allLooks();$("#lookList").innerHTML=looks.map((l,i)=>'<button class="look-card" data-look-index="'+i+'"><span class="look-card-top"><b>'+l.name+'</b><i>'+(l.type||"USER")+'</i></span><small>'+l.description+'</small></button>').join("");document.querySelectorAll("[data-look-index]").forEach(b=>b.onclick=()=>applyLook(looks[Number(b.dataset.lookIndex)]));}
+function drawLookPreview(canvas,look){
+ const w=canvas.width,h=canvas.height,ctx=canvas.getContext("2d"),p=look.preview||{kind:"portrait",palette:{paper:"#777",ink:"#151515",light:"#ddd",accent:"#444"},seed:1},colors=p.palette||{},kind=p.kind||"portrait";
+ const paper=colors.paper||"#777",ink=colors.ink||"#151515",light=colors.light||"#ddd",accent=colors.accent||"#444";
+ ctx.fillStyle=paper;ctx.fillRect(0,0,w,h);
+ const rng=seeded((Number(p.seed)||1)+((look.id||"").length*29));
+ if(kind==="xerox"){
+  ctx.fillStyle=light;ctx.fillRect(w*.08,h*.08,w*.84,h*.84);
+  ctx.strokeStyle=ink;ctx.lineWidth=Math.max(2,w*.03);ctx.strokeRect(w*.13,h*.13,w*.74,h*.74);
+  ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(w*.2,h*.68);ctx.lineTo(w*.42,h*.24);ctx.lineTo(w*.58,h*.58);ctx.lineTo(w*.77,h*.3);ctx.lineTo(w*.8,h*.78);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=ink;ctx.lineWidth=1.3;for(let i=0;i<8;i++){ctx.beginPath();ctx.moveTo(w*(.19+i*.085),h*.19);ctx.lineTo(w*(.25+i*.065),h*.79);ctx.stroke();}
+ }else if(kind==="crt"){
+  ctx.fillStyle=ink;ctx.fillRect(w*.07,h*.08,w*.86,h*.84);
+  ctx.strokeStyle=light;ctx.lineWidth=1;ctx.strokeRect(w*.12,h*.14,w*.76,h*.72);
+  ctx.fillStyle=accent;ctx.font="bold "+Math.round(h*.14)+"px monospace";ctx.fillText("EL",w*.19,h*.48);
+  ctx.fillStyle=light;ctx.font=Math.round(h*.07)+"px monospace";ctx.fillText(look.id==="arcade-crt"?"INSERT COIN":"SIGNAL OK",w*.19,h*.64);
+  ctx.fillStyle=accent;for(let y=0;y<h;y+=3)ctx.fillRect(w*.12,y,w*.76,.55);
+ }else{
+  ctx.save();
+  if(kind==="camcorder"){ctx.fillStyle="#080a0b";ctx.fillRect(0,0,w,h);ctx.fillStyle=accent;ctx.fillRect(w*.06,h*.12,w*.88,h*.76);ctx.fillStyle=ink;ctx.fillRect(w*.1,h*.16,w*.8,h*.68);ctx.fillStyle=light;ctx.font="bold "+Math.round(h*.09)+"px monospace";ctx.fillText("PLAY ▶",w*.14,h*.25);}
+  if(kind==="negative"||kind==="instant"||kind==="soft-negative"||kind==="portrait"||kind==="halation"){
+   ctx.fillStyle=accent;ctx.fillRect(w*.07,h*.08,w*.86,h*.84);
+   ctx.fillStyle=paper;ctx.beginPath();ctx.ellipse(w*.52,h*.47,w*.22,h*.31,-.25,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle=ink;ctx.beginPath();ctx.arc(w*.51,h*.36,w*.16,Math.PI,Math.PI*2);ctx.fill();
+   ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(w*.53,h*.55,w*.075,h*.14,.1,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle=ink;ctx.beginPath();ctx.moveTo(w*.28,h*.94);ctx.quadraticCurveTo(w*.33,h*.62,w*.51,h*.7);ctx.quadraticCurveTo(w*.77,h*.59,w*.82,h*.94);ctx.fill();
+   if(kind==="halation"){
+    const glow=ctx.createRadialGradient(w*.53,h*.5,1,w*.53,h*.5,w*.47);glow.addColorStop(0,"rgba(255,188,112,.05)");glow.addColorStop(.48,"rgba(255,136,75,.25)");glow.addColorStop(1,"rgba(255,90,56,0)");ctx.globalCompositeOperation="screen";ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+   }
+  }
+  ctx.restore();
+  if(kind==="camcorder"){ctx.fillStyle=light;ctx.font=Math.round(h*.07)+"px monospace";ctx.fillText("PM  5:50",w*.12,h*.83);ctx.fillText("MAR 05 2025",w*.12,h*.93);}
+ }
+ const dust=Math.round(w*h/105);ctx.save();
+ for(let i=0;i<dust;i++){ctx.globalAlpha=.05+rng()*.18;ctx.fillStyle=rng()>.5?light:ink;const x=rng()*w,y=rng()*h,s=.35+rng()*1.1;ctx.fillRect(x,y,s,s);}
+ ctx.restore();
+}
+function renderLookList(){
+ const looks=allLooks(),host=$("#lookList");host.replaceChildren();
+ looks.forEach((look,index)=>{
+  const button=document.createElement("button");button.className="look-card";button.type="button";button.dataset.lookIndex=index;
+  const preview=document.createElement("canvas");preview.className="look-preview";preview.width=220;preview.height=124;preview.setAttribute("aria-hidden","true");
+  drawLookPreview(preview,look);
+  const meta=document.createElement("span");meta.className="look-card-meta";
+  const top=document.createElement("span");top.className="look-card-top";
+  const name=document.createElement("b");name.textContent=look.name;
+  const type=document.createElement("i");type.textContent=look.type||"USER";
+  top.append(name,type);
+  const description=document.createElement("small");description.textContent=look.description||"User-created signal chain";
+  meta.append(top,description);button.append(preview,meta);
+  button.addEventListener("click",()=>applyLook(look));host.append(button);
+ });
+}
 function applyLook(look){chain=look.chain.map(([type,params])=>({id:uid(),type,params:Object.assign({},EFFECTS[type]?.defaults||{},clone(params)),enabled:true}));selected=chain[0]?.id||null;renderStack();renderInspector();render();status("LOOK LOADED / "+look.name);}
 function renderLayers(){const host=$("#sceneLayers");if(!layers.length){host.innerHTML='<div class="layer-row"><span class="layer-name">01 / IMAGE INPUT</span><span class="layer-kind">RASTER</span></div>';return;}host.innerHTML=layers.slice().reverse().map(layer=>'<div class="layer-row '+(layer.visible?"":"layer-hidden")+'" data-layer="'+layer.id+'"><button class="layer-toggle" title="Toggle visibility">'+(layer.visible?"●":"○")+'</button><span class="layer-name">'+layer.name+'</span><span class="layer-kind">'+layer.kind+'</span><input class="layer-opacity" type="range" min="0" max="1" step=".01" value="'+layer.opacity+'" aria-label="Layer opacity"></div>').join("");host.querySelectorAll(".layer-row[data-layer]").forEach(row=>{const layer=layers.find(x=>x.id===row.dataset.layer);row.querySelector(".layer-toggle").onclick=()=>{layer.visible=!layer.visible;renderLayers();rebuildScene();};row.querySelector(".layer-opacity").oninput=e=>{layer.opacity=Number(e.target.value);rebuildScene();};});}
 function renderStack(){const host=$("#effectStack");host.innerHTML=chain.map((n,i)=>'<div class="effect-row '+(n.id===selected?"selected ":"")+(n.enabled?"":"disabled")+'" data-id="'+n.id+'"><button class="effect-select" title="Select effect"><span class="drag-mark">⠿</span><span class="effect-index">'+String(i+1).padStart(2,"0")+'</span><span class="effect-name">'+EFFECTS[n.type].name+'</span><span class="effect-family">'+EFFECTS[n.type].family+'</span></button><button class="move-effect" data-dir="-1" title="Move earlier">↑</button><button class="move-effect" data-dir="1" title="Move later">↓</button><button class="bypass" title="Bypass">'+(n.enabled?"●":"○")+'</button><button class="remove" title="Remove">×</button></div>').join("")||'<p class="empty-state">The chain is empty. Add an effect or load a look.</p>';
@@ -55,7 +106,7 @@ function randomize(){
  engine.seed=seed;renderStack();renderInspector();render();status("VARIATION APPLIED / SEED "+seed);
 }
 $("#randomize").onclick=randomize;$("#variationAmount").oninput=e=>$("#variationValue").textContent=Number(e.target.value).toFixed(2);
-$("#saveLook").onclick=()=>{if(!chain.length){status("NOTHING TO SAVE");return;}const name=prompt("Name this look:","MY ANALOG LOOK");if(!name)return;let saved=[];try{saved=JSON.parse(localStorage.getItem("eli-filters-saved-looks")||"[]");}catch{}saved.push({id:"user-"+Date.now(),name:name.toUpperCase(),type:"USER",description:"User-created signal chain",chain:chain.map(n=>[n.type,clone(n.params)])});try{localStorage.setItem("eli-filters-saved-looks",JSON.stringify(saved));}catch(error){status("LOCAL STORAGE UNAVAILABLE");return;}renderLookList();status("LOOK SAVED LOCALLY");};
+$("#saveLook").onclick=()=>{if(!chain.length){status("NOTHING TO SAVE");return;}const name=prompt("Name this look:","MY ANALOG LOOK");if(!name)return;let saved=[];try{saved=JSON.parse(localStorage.getItem("eli-filters-saved-looks")||"[]");}catch{}saved.push({id:"user-"+Date.now(),name:name.toUpperCase(),type:"USER",description:"User-created signal chain",preview:{version:1,kind:"portrait",palette:{paper:"#756c62",ink:"#181716",light:"#ded3c3",accent:"#4b4c48"},seed:1},chain:chain.map(n=>[n.type,clone(n.params)])});try{localStorage.setItem("eli-filters-saved-looks",JSON.stringify(saved));}catch(error){status("LOCAL STORAGE UNAVAILABLE");return;}renderLookList();status("LOOK SAVED LOCALLY");};
 $("#resetLook").onclick=()=>{chain=[];selected=null;renderStack();renderInspector();render();status("SIGNAL CHAIN CLEARED");};
 $("#exportImage").onclick=()=>{const data=engine.exportPNG(chain);if(!data){status("NO OUTPUT");return;}const a=document.createElement("a");a.download="eli-lab-filters.png";a.href=data;a.click();status("PNG EXPORTED");};
 $("#previewFrame").addEventListener("dragover",e=>{e.preventDefault();$("#previewFrame").classList.add("drag-over");});$("#previewFrame").addEventListener("dragleave",()=>$("#previewFrame").classList.remove("drag-over"));$("#previewFrame").addEventListener("drop",e=>{e.preventDefault();$("#previewFrame").classList.remove("drag-over");const file=e.dataTransfer.files?.[0];if(file&&file.type.startsWith("image/")){$("#imageInput").files=e.dataTransfer.files;$("#imageInput").dispatchEvent(new Event("change"));}});
