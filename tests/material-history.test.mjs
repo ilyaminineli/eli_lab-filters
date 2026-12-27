@@ -133,3 +133,37 @@ test("fingerprints are reproducible and include original dimensions",()=>{
  assert.match(first,/^sampled-fnv1a-v1:/);
  assert.notEqual(H.fingerprintCanvas({...canvas,width:641}),first);
 });
+
+test("replays a committed lineage from the immutable source with recorded seeds",()=>{
+ const history=H.createHistory(source);
+ const first=H.appendArtifact(history,{
+  label:"Negative",engineSeed:314,recipe:[
+   {id:"film",type:"film-develop",domain:"material",enabled:true,seed:null,parameters:{delta:1}},
+   {id:"halation",type:"optical-halation",domain:"material",enabled:true,seed:9,parameters:{delta:2}}
+  ]
+ });
+ const second=H.appendArtifact(history,{
+  label:"Print",engineSeed:77,recipe:[
+   {id:"paper",type:"silver-gelatin-print",domain:"material",enabled:true,seed:null,parameters:{delta:3}}
+  ]
+ });
+ const root={width:source.width,height:source.height,value:5};
+ const replay=H.replayHistory(history,second.id,root,()=>({
+  input:null,seed:1,
+  setSource(canvas){this.input=canvas;},
+  render(nodes){
+   let value=this.input.value;
+   nodes.forEach((node,index)=>{if(node.enabled!==false)value+=(node.seed??this.seed+index*97)+Number(node.params.delta||0);});
+   return {width:source.width,height:source.height,value};
+  }
+ }));
+ assert.equal(replay.canvas.value,5+(314+1)+(9+2)+(77+3));
+ assert.deepEqual(Array.from(replay.replayed),[first.id,second.id]);
+ assert.deepEqual(Array.from(replay.lineage),["source",first.id,second.id]);
+ assert.equal(root.value,5);
+});
+
+test("replay refuses a source with different dimensions",()=>{
+ const history=H.createHistory(source);
+ assert.throws(()=>H.replayHistory(history,"source",{width:1,height:1},()=>({})),/dimensions do not match/);
+});
