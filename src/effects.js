@@ -196,7 +196,7 @@ function crt(ctx,source,c,p,scratch){
   }
   ctx.putImageData(dst,0,0);
  }
- if(p.green>0||p.phosphor>0||p.gamma!==1){
+ if(p.green>0||p.phosphor>0||p.mask>0||p.gamma!==1||profile.gamma!==1){
   const im=getPixels(ctx,c),d=im.data,gamma=Math.max(.2,p.gamma*profile.gamma);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const i=(y*w+x)*4,l0=(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/255,l=Math.pow(clamp(l0),1/gamma);
