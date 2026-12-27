@@ -63,7 +63,7 @@ test("microscope reports finite and non-finite values without fabricating alpha 
  assert.equal(report.valid,false);
  assert.equal(report.alpha.finite,1);
  assert.equal(report.alpha.nonFinite,1);
- assert.equal(report.alpha.mean,.2);
+ assert.ok(Math.abs(report.alpha.mean-.2)<1e-6);
  field.data[1]=Number.NaN;
  const invalidAlpha=api.inspectField(field);
  assert.equal(invalidAlpha.alpha.mean,null);
