@@ -105,7 +105,7 @@ test("film development creates greater negative density for brighter exposure", 
   for (let channel = 0; channel < 3; channel++) assert.ok(density[4 + channel] > density[channel]);
   processes.applyMaterialProcess(state, { id: "print", type: "silver-gelatin-print", params: { paperProfile: 1 }, seed: 8 });
   const reflectance = state.fields.get(state.currentField).data;
-  for (let channel = 0; channel < 3; channel++) assert.ok(reflectance[channel] > reflectance[4 + channel], "bright scene areas must print lighter");
+  for (let channel = 0; channel < 3; channel++) assert.ok(reflectance[4 + channel] > reflectance[channel], "bright scene areas must print lighter");
 });
 test("xerox generations accumulate deterministic copy degradation", () => {
   const runtime = loadRuntime(), source = makeFixture(72, 48), processes = runtime.ELIFiltersMaterialProcesses;
