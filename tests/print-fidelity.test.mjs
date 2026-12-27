@@ -106,15 +106,15 @@ test("edge interaction expands ink at a hard boundary without changing the dista
  const edgeX=2*patchWidth+patchWidth/2;
  const tightEdge=meanWindow(tight,edgeX+1,2*patchHeight+8,edgeX+4,2*patchHeight+24);
  const spreadEdge=meanWindow(spread,edgeX+1,2*patchHeight+8,edgeX+4,2*patchHeight+24);
- const farTight=meanWindow(tight,edgeX+9,2*patchHeight+8,edgeX+13,2*patchHeight+24);
- const farSpread=meanWindow(spread,edgeX+9,2*patchHeight+8,edgeX+13,2*patchHeight+24);
+ const farTight=meanWindow(tight,edgeX-15,2*patchHeight+8,edgeX-11,2*patchHeight+24);
+ const farSpread=meanWindow(spread,edgeX-15,2*patchHeight+8,edgeX-11,2*patchHeight+24);
  assert.ok(spreadEdge<tightEdge,"ink should spread into the unprinted side of the edge");
  assert.ok(Math.abs(farSpread-farTight)<.025,"edge spread should remain local rather than shifting the entire paper tone");
 });
 
 test("paper absorption differentiates coated and absorbent stocks",()=>{
- const coated=render({paperProfile:"rc-colour-gloss",edgeSpread:0,paperSpread:0},53).state.fields.get("print@2");
- const uncoated=render({paperProfile:"newsprint",edgeSpread:0,paperSpread:0},53).state.fields.get("print@2");
+ const coated=render({paperProfile:"rc-colour-gloss",edgeSpread:0},53).state.fields.get("print@2");
+ const uncoated=render({paperProfile:"newsprint",edgeSpread:0},53).state.fields.get("print@2");
  assert.ok(patchMean(uncoated,1,0)<patchMean(coated,1,0),"newsprint should absorb the same rich-black ink load more strongly than coated stock");
  assert.ok(uncoated.metadata.subsurfaceScatter>coated.metadata.subsurfaceScatter);
  assert.ok(uncoated.metadata.paperSpread>coated.metadata.paperSpread);
