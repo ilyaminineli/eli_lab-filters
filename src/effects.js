@@ -170,7 +170,8 @@ function grime(ctx,c,p,seed){
  const fine=clamp(p.fineNoise??.18)*24*clamp(p.strength??.5);
  const mottle=clamp(p.mottle??.35)*17*clamp(p.strength??.5);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const i=(y*w+x)*4,n=(rng()-.5)*fine+noiseField(grid,w,h,x,y)*mottle;
+  const i=(y*w+x)*4,field=noiseField(grid,w,h,x,y),n=(rng()-.5)*fine+field*mottle;
+  if(!Number.isFinite(n))throw new Error("Surface grime generated a non-finite field sample at "+x+","+y);
   for(let k=0;k<3;k++)d[i+k]=clamp(d[i+k]/255+n/255)*255;
  }
  ctx.putImageData(image,0,0);
