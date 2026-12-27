@@ -15,7 +15,7 @@ const PATCHES=[
  {id:"neutral-75",rgb:[64,64,64],kind:"solid"},
  {id:"fine-lines",rgb:[0,0,0],kind:"edge",alternate:[255,255,255]}
 ];
-const GRID={columns:4,rows:3,left:.105,top:.13,width:.79,height:.72,gapX:.012,gapY:.018};
+const GRID={columns:4,rows:4,left:.105,top:.13,width:.79,height:.72,gapX:.012,gapY:.014};
 const FIDUCIALS=[{x:.035,y:.045},{x:.965,y:.045},{x:.965,y:.955},{x:.035,y:.955}];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function patchRect(index){
@@ -94,6 +94,37 @@ function sampleMean(image,rect,h,channel){
  if(count<50)throw new Error("Insufficient scan coverage for patch measurement");
  return sum/count;
 }
+function measureSlantedEdge(image,rect,h){
+ const {width,height,data}=image,profiles=[];
+ const luminanceAt=(u,v)=>{
+  const p=project(h,u,v),x=Math.round(p.x),y=Math.round(p.y);
+  if(x<0||y<0||x>=width||y>=height)return null;
+  const i=(y*width+x)*4;return (.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])/255;
+ };
+ for(let row=0;row<7;row++){
+  const v=rect.y+rect.height*(.18+.64*(row+.5)/7),samples=[];
+  for(let col=0;col<180;col++){
+   const u=rect.x+rect.width*(.2+.6*col/179),value=luminanceAt(u,v);
+   if(value!==null)samples.push({u,value});
+  }
+  if(samples.length<100)continue;
+  const start=samples.slice(0,8).reduce((s,p)=>s+p.value,0)/8,end=samples.slice(-8).reduce((s,p)=>s+p.value,0)/8,delta=end-start;
+  if(Math.abs(delta)<.15)continue;
+  const low=start+delta*.1,high=start+delta*.9;
+  const crossing=threshold=>{
+   for(let i=1;i<samples.length;i++){
+    const a=samples[i-1],b=samples[i];
+    if((a.value-threshold)*(b.value-threshold)<=0&&a.value!==b.value){
+     const t=(threshold-a.value)/(b.value-a.value);return a.u+(b.u-a.u)*t;
+    }
+   }
+   return null;
+  };
+  const a=crossing(low),b=crossing(high);
+  if(a!==null&&b!==null){const p0=project(h,a,v),p1=project(h,b,v);profiles.push(Math.hypot(p1.x-p0.x,p1.y-p0.y));}
+ }
+ return {method:"slanted-edge-10-90",samples:profiles.length,transitionWidthPx:profiles.length?profiles.reduce((a,b)=>a+b,0)/profiles.length:null,profilesPx:profiles};
+}
 function analyzeScan(image,chart,corners,metadata={}){
  if(!image||!image.data||!Number.isInteger(image.width)||!Number.isInteger(image.height)||image.data.length!==image.width*image.height*4)throw new TypeError("Expected RGBA scan ImageData");
  if(!chart||chart.version!==VERSION||!Array.isArray(chart.patches))throw new TypeError("Unsupported calibration chart");
@@ -105,10 +136,10 @@ function analyzeScan(image,chart,corners,metadata={}){
  const neutrals=measurements.filter(p=>p.id.startsWith("neutral-"));
  const channelGain=[0,1,2].map(c=>white.reference[c]/Math.max(.01,white.measured[c]));
  const neutralBias=[0,1,2].map(c=>neutrals.reduce((s,p)=>s+p.delta[c],0)/Math.max(1,neutrals.length));
- const density=black.measured.map(v=>-Math.log10(Math.max(1/255,v)));
+ const density=black.measured.map((v,i)=>-Math.log10(Math.max(1/255,v)/Math.max(1/255,white.measured[i])));\n const edgePatch=chart.patches.find(p=>p.id==="slanted-edge");\n const edge=edgePatch?measureSlantedEdge(image,edgePatch.rect,h):{method:"not-present",samples:0,transitionWidthPx:null,profilesPx:[]};
  const rmse=Math.sqrt(measurements.reduce((s,p)=>s+p.delta.reduce((q,d)=>q+d*d,0),0)/(measurements.length*3));
  const suggestions={paperWhiteGain:channelGain,neutralBias,blackOpticalDensity:density,meanPatchRmse:rmse};
- return {schema:"eli-lab-print-calibration",version:VERSION,createdAt:new Date().toISOString(),chart:{id:"CAL-01",version:chart.version},scan:{width:image.width,height:image.height,...metadata},registration:{homography:h,corners:corners.map(p=>({x:p.x,y:p.y}))},measurements,suggestions,quality:{patchCount:measurements.length,meanPatchRmse:rmse,registration:"manual-four-point-projective",physicalReference:true}};
+ return {schema:"eli-lab-print-calibration",version:VERSION,createdAt:new Date().toISOString(),chart:{id:"CAL-01",version:chart.version},scan:{width:image.width,height:image.height,...metadata},registration:{homography:h,corners:corners.map(p=>({x:p.x,y:p.y}))},measurements,edge,suggestions,quality:{patchCount:measurements.length,meanPatchRmse:rmse,edgeSamples:edge.samples,registration:"manual-four-point-projective",physicalReference:true}};
 }
 function exportCalibration(result){return JSON.stringify(result,null,2);}
 global.ELIFiltersPrintCalibration={VERSION,PATCHES,GRID,FIDUCIALS,createChart,homographyFromCorners,project,analyzeScan,exportCalibration};
