@@ -93,6 +93,22 @@ test("film development and silver-gelatin printing preserve valid typed fields",
  assert.ok(result.diagnostics.every(entry=>entry.stats.nonFiniteValues===0));
 });
 
+
+test("scanner RGB gain controls affect only their corresponding channels",()=>{
+ const scan=redGain=>{
+  writes.length=0;
+  processes.evaluateMaterialGraph(sourceCanvas(),[
+   {type:"digital-to-paper",parameters:{paperProfile:0,inkDensity:.8,gamma:1}},
+   {type:"scanner-capture",parameters:{redGain,greenGain:1,blueGain:1,sensorNoise:0}}
+  ],19);
+  return Array.from(writes.at(-1));
+ };
+ const low=scan(.75),high=scan(1.2);
+ assert.ok(high[0]>low[0]);
+ assert.equal(high[1],low[1]);
+ assert.equal(high[2],low[2]);
+});
+
 test("rejects incompatible process input before mutating field state",()=>{
  const state=processes.createStateFromCanvas(sourceCanvas());
  assert.throws(()=>processes.applyMaterialProcess(state,{type:"paper-surface"}),/requires paper-reflectance/);
