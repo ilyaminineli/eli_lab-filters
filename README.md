@@ -74,3 +74,5 @@ The profile values are artistic approximations, not calibrated simulations of sp
 - `src/utils.js` — pixel and random utilities
 - `tests/material-fields.test.mjs` — numerical field validation tests
 - `tests/material-processes.test.mjs` — material graph and process tests
+- `tests/material-processes.test.cjs` — deterministic recipe, engine and microscope regression tests
+- `tests/look-catalog.test.mjs` — preset domain and inspector contract tests
