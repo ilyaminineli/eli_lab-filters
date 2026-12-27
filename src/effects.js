@@ -155,7 +155,8 @@ function diffusion(ctx,source,c,p){
  ctx.putImageData(out,0,0);
 }
 function noiseField(grid,width,height,x,y){
- const gx=x/width*(grid.width-1),gy=y/height*(grid.height-1),x0=Math.floor(gx),y0=Math.floor(gy),x1=Math.min(grid.width-1,x0+1),y1=Math.min(grid.height-1,y0+1),fx=gx-x0,fy=gy-y0;
+ if(!grid||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0||!Number.isFinite(x)||!Number.isFinite(y))return 0;
+ const gx=clamp(x/width,0,1)*(grid.width-1),gy=clamp(y/height,0,1)*(grid.height-1),x0=Math.floor(gx),y0=Math.floor(gy),x1=Math.min(grid.width-1,x0+1),y1=Math.min(grid.height-1,y0+1),fx=gx-x0,fy=gy-y0;
  const a=grid.data[y0*grid.width+x0]*(1-fx)+grid.data[y0*grid.width+x1]*fx;
  const b=grid.data[y1*grid.width+x0]*(1-fx)+grid.data[y1*grid.width+x1]*fx;
  return a*(1-fy)+b*fy;
@@ -169,7 +170,7 @@ function grime(ctx,c,p,seed){
  const fine=clamp(p.fineNoise??.18)*24*clamp(p.strength??.5);
  const mottle=clamp(p.mottle??.35)*17*clamp(p.strength??.5);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const i=(y*w+x)*4,n=(rng()-.5)*fine+noiseField(grid,gw,gh,x,y)*mottle;
+  const i=(y*w+x)*4,n=(rng()-.5)*fine+noiseField(grid,w,h,x,y)*mottle;
   for(let k=0;k<3;k++)d[i+k]=clamp(d[i+k]/255+n/255)*255;
  }
  ctx.putImageData(image,0,0);
