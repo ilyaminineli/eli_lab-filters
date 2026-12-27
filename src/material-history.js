@@ -73,7 +73,7 @@ function appendArtifact(history,artifact){
  const recipe=artifact.recipe.map((step,index)=>{
   if(!step||typeof step.type!=="string"||!step.type)throw new TypeError("Recipe step "+index+" has no process type");
   const catalogue=global.ELIFiltersCatalog?.EFFECTS;if(catalogue&&!own(catalogue,step.type))throw new Error("Cannot commit an unregistered process type: "+step.type);
-  return {id:String(step.id||"process-"+(index+1)),type:step.type,version:Number(step.version||1),domain:step.domain||"legacy",enabled:step.enabled!==false,seed:step.seed===null||step.seed===undefined?null:Number(step.seed),parameters:clone(step.parameters||{})};
+  return {id:String(step.id||"process-"+(index+1)),type:step.type,version:Number(step.version||1),domain:step.domain||"legacy",enabled:step.enabled!==false,seed:step.seed===null||step.seed===undefined?null:Number(step.seed),parameters:clone(step.parameters||{}),profileRefs:clone(step.profileRefs||[])};
  });
  const id="artifact-"+String(history.nextNode++).padStart(5,"0");
  const node={
@@ -104,7 +104,7 @@ function validateDocument(document,sourceFingerprint,width,height){
    for(const step of node.recipe){
     if(!step||typeof step.type!=="string"||!step.type)throw new TypeError("Artifact "+node.id+" contains an invalid process descriptor");
     if(catalogue&&!own(catalogue,step.type))throw new Error("Artifact "+node.id+" uses an unavailable process type: "+step.type);
-    if(!step.parameters||typeof step.parameters!=="object"||Array.isArray(step.parameters))throw new TypeError("Artifact "+node.id+" has invalid process parameters");
+    if(!step.parameters||typeof step.parameters!=="object"||Array.isArray(step.parameters))throw new TypeError("Artifact "+node.id+" has invalid process parameters");\n    if(step.profileRefs!==undefined&&!Array.isArray(step.profileRefs))throw new TypeError("Artifact "+node.id+" has invalid profile references");\n    for(const ref of step.profileRefs||[])if(!ref||typeof ref.parameter!=="string"||typeof ref.id!=="string"||!ref.snapshot||ref.snapshot.id!==ref.id)throw new TypeError("Artifact "+node.id+" has an invalid profile snapshot");
    }
    if(node.recipeHash&&node.recipeHash!==hashString(JSON.stringify(node.recipe)))throw new Error("Artifact "+node.id+" recipe hash mismatch");
    if(node.engineSeed!==undefined&&!Number.isFinite(Number(node.engineSeed)))throw new TypeError("Artifact "+node.id+" has an invalid engine seed");
@@ -151,10 +151,14 @@ function replayHistory(history,nodeId,sourceCanvas,rendererFactory){
   if(artifact.kind!=="artifact")continue;
   const renderer=rendererFactory();
   renderer.setSource(canvas);renderer.seed=Number(artifact.engineSeed??1);
-  const recipe=artifact.recipe.map(step=>({
-   id:step.id,type:step.type,enabled:step.enabled!==false,seed:step.seed,
-   params:clone(step.parameters||{})
-  }));
+  const recipe=artifact.recipe.map(step=>{
+   const params=clone(step.parameters||{});
+   if(step.profileRefs?.length){
+    params.__profileSnapshots={};
+    for(const ref of step.profileRefs)params.__profileSnapshots[ref.parameter]=clone(ref.snapshot);
+   }
+   return {id:step.id,type:step.type,enabled:step.enabled!==false,seed:step.seed,params};
+  });
   const output=renderer.render(recipe);
   if(!output)throw new Error("History replay returned no output for "+artifact.id);
   canvas=output;replayed.push(artifact.id);
