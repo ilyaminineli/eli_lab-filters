@@ -49,7 +49,7 @@ function renderMicroscope(){
  statusEl.textContent=entries.filter(x=>x.type!=="source").length+" PROCESSES / "+(entries.every(x=>x.valid)?"NUMERICALLY VALID":"FIELD ERROR");
  host.replaceChildren();
  entries.forEach(entry=>{
-  const field=state.fields.get(entry.output),stats=entry.stats,row=document.createElement("article");
+  const field=state.fields.get(entry.output)||state.previews?.get(entry.output),stats=entry.stats,row=document.createElement("article");
   row.className="microscope-row "+(entry.valid?"":"microscope-invalid");
   const thumb=document.createElement("canvas");thumb.width=144;thumb.height=88;thumb.className="microscope-thumb";
   drawMaterialThumbnail(field,thumb);
@@ -61,7 +61,7 @@ function renderMicroscope(){
   const channelSummary=field.channelNames.map((name,index)=>({name,index})).filter(item=>item.index!==field.alphaChannel).map(({name,index})=>{const item=stats.channelStats[index];return name.toUpperCase()+" "+(item.min===null?"—":item.min.toFixed(3)+"…"+item.max.toFixed(3));}).join(" / ");
   const luminanceText=lum?.mean===null||lum?.mean===undefined?"":"LUMA "+lum.mean.toFixed(3)+" · ";
   statsText.textContent=luminanceText+channelSummary+" · ALPHA "+(alpha?.mean===null||alpha?.mean===undefined?"—":alpha.mean.toFixed(3))+" · NON-FINITE "+stats.nonFiniteValues;
-  const transition=document.createElement("small");transition.className="microscope-transition";transition.textContent=entry.input+"  →  "+entry.output;
+  const transition=document.createElement("small");transition.className="microscope-transition";const preview=field.metadata?.microscopePreview;transition.textContent=entry.input+"  →  "+entry.output+(preview?" · PREVIEW "+field.width+"×"+field.height+" / SOURCE "+preview.sourceWidth+"×"+preview.sourceHeight:"");
   info.append(title,rep,statsText,transition);
   const generations=field.metadata?.generationHistory;
   if(Array.isArray(generations)&&generations.length){
