@@ -32,7 +32,7 @@ class RenderEngine{
    if(!node.enabled||!spec)continue;
    const params=Object.assign({},spec.defaults,node.params||{});
    if(spec.domain==="material"){
-    if(!materialState)materialState=Material.createStateFromCanvas(input);
+    if(!materialState)materialState=Material.createStateFromCanvas(input,{retainAllFields:false,microscopeMaxSide:384});
     try{Material.applyMaterialProcess(materialState,Object.assign({},node,{parameters:params,seed:node.seed??this.seed+pass*97}));}
     catch(error){
      this.lastMaterialState=materialState;this.lastMaterialDiagnostics=materialState.diagnostics.slice();
