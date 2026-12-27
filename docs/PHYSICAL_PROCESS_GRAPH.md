@@ -132,3 +132,15 @@ Canvas 2D and typed arrays remain the current baseline. The blur kernels, grain 
 For now, this repository owns the entire foundation: physical profile data, field representations, process operators, graph validation, microscope, presets, preview rendering and tests. The existing `ELI_LOOK` export is only a future interchange contract. Do not modify HENKEI, port code there, or treat a compatible type name as an implemented HENKEI renderer during this phase.
 
 Only after FILTERS is coherent and validated should the final integration task map these process descriptors to HENKEI's canonical renderer and ELIHK project model.
+
+## 8. Material history and artifact genealogy
+
+The user-facing history is a directed artifact graph, not a flat undo list. A single immutable source root can have multiple named branches; each committed artifact records its parent artifact, branch, process recipe snapshot, renderer seed, output representation and compact numerical diagnostics. The same source image may therefore produce multiple physical histories without destroying or flattening prior work.
+
+History is committed explicitly from the active MATERIAL process chain. Parameter previews are not history events. Selecting an old artifact for comparison replays its lineage in an isolated renderer. Continuing from an old artifact creates a new branch, preserving descendants and branch heads on the original history.
+
+The persisted ELI_MATERIAL_HISTORY v1 document contains no source pixels, Canvas objects, ImageData or Float32 planes. It stores a bounded sampled source fingerprint and exact dimensions to prevent accidentally applying history to another loaded image. Full-resolution intermediate outputs are reconstructed by replaying recipes from the immutable original source, using the recorded engine seed and per-stage seed values. Browser local storage is keyed by the source fingerprint; JSON export/import supports moving history metadata between sessions when the original source is available.
+
+The bounded fingerprint is an identity guard, not cryptographic provenance. It samples a fixed 96×96 representation plus original dimensions. Long-term archival manifests may later add a cryptographic source digest computed during explicit project packaging, without forcing large memory allocations during every preview.
+
+Acceptance tests cover source matching, deterministic recipe metadata, parent lineage, branching without rewriting existing heads, cycle/parent validation, JSON round-trip and branch ownership. UI acceptance additionally requires replayed historical output to match a fresh render of the same source and recipe; this should remain in the full-browser acceptance suite.
