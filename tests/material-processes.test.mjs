@@ -153,6 +153,22 @@ test("risograph transfer consumes five-channel CMYK+A and prints registered ink 
  assert.ok(result.diagnostics.every(entry=>entry.valid));
  assert.ok(result.state.fields.get("riso@2").metadata.plateOffsets.length===4);
 });
+test("xerox generations expose scanner MTF, feed registration and per-generation transfer metrics",()=>{
+ const result=processes.evaluateMaterialGraph(sourceCanvas(),[
+  {id:"paper",type:"digital-to-paper",parameters:{paperProfile:"office-copier",inkDensity:.96,gamma:1.04}},
+  {id:"copy",type:"xerox-generation",parameters:{machineProfile:"office-copier-generation-2",paperProfile:"office-copier",generations:3},seed:61}
+ ],113);
+ const output=result.state.fields.get("copy@2");
+ const history=output.metadata.generationHistory;
+ assert.equal(history.length,3);
+ assert.equal(output.metadata.scannerMtf,.57);
+ assert.ok(history.every((entry,index)=>entry.generation===index+1));
+ assert.ok(history.every(entry=>entry.scannerSigmaFullResolution>0));
+ assert.ok(history.every(entry=>entry.registrationAmplitudePx===.42));
+ assert.ok(history.every(entry=>entry.meanInputOpticalDensity>=0));
+ assert.ok(history.every(entry=>entry.meanTonerCoverage>=0&&entry.meanTonerCoverage<=1));
+ assert.notEqual(history[0].meanInputOpticalDensity,history[2].meanInputOpticalDensity);
+});
 test("rejects incompatible process input before mutating field state",()=>{
  const state=processes.createStateFromCanvas(sourceCanvas());
  assert.throws(()=>processes.applyMaterialProcess(state,{type:"paper-surface"}),/requires paper-reflectance/);
