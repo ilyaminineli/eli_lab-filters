@@ -25,9 +25,9 @@ Legacy Canvas effects and physical material operators can coexist in the ordered
 | `linear-radiance` | Scene-linear light before display encoding |
 | `negative-density` | Developed photographic film density |
 | `paper-reflectance` | Paper and print reflectance |
-| `ink-coverage` | Independent CMY plate coverage |
+| `ink-coverage` | Five-channel cyan, magenta, yellow, black and alpha coverage |
 
-The field set retains intermediate outputs by stage. Fields are runtime resources, not serialized presets or project state. A 24-megapixel allocation ceiling prevents uncontrolled field allocation.
+The field set retains intermediate outputs by stage. Fields are runtime resources, not serialized presets or project state. A 24-megapixel ceiling and 256 MB per-field allocation budget prevent uncontrolled field allocation.
 
 ## Physical process operators
 
@@ -41,7 +41,8 @@ The field set retains intermediate outputs by stage. Fields are runtime resource
 | Negative-to-paper print | Negative density → paper exposure response and reflectance |
 | Digital-to-paper | Linear radiance → paper/toner coverage and reflectance |
 | Paper surface | Paper reflectance → fibre, tooth and directional microstructure |
-| CMY separation | Linear radiance → independent cyan, magenta and yellow plate coverage |
+| CMYK separation | Linear radiance → independent cyan, magenta, yellow and black plate coverage plus preserved alpha |
+| Registered ink transfer | CMYK coverage → four screened plates, registration offsets and paper absorption |
 | Risograph/offset transfer | Plate coverage → registered halftone ink absorption on paper |
 | Xerox generation | Paper reflectance → repeated scanner/toner transfer with cumulative copy degradation |
 | Scanner capture | Paper reflectance → channel-adjusted scanner linear radiance |
@@ -50,7 +51,7 @@ Every process declares its required input and output representation. Random oper
 
 ## Profile libraries
 
-`src/material-profiles.js` keeps materials separate from operators: six film response profiles, five paper stocks, three optical systems, three print systems and three xerographic machine profiles. These are versioned, editable data records.
+`src/material-profiles.js` keeps materials separate from operators: six film response profiles, five paper stocks, three optical systems, three print systems (risograph, sheet-fed offset and stencil duplicator) and three xerographic machine profiles. These are versioned, editable data records.
 
 Names such as 250D-inspired, 500T-inspired and E-6-inspired are art-direction approximations, not calibrated emulations of proprietary stocks. The profiles are ready for empirical refinement; they are not presented as measured manufacturer curves.
 
@@ -63,7 +64,9 @@ The still-image/print looks now use physical process chains:
 - **INTEGRAL FILM / INSTANT PRINT** — integral-film-inspired response → warm paper surface → scanner.
 - **OPTICAL HALATION / NEGATIVE SCAN** — multi-scale halation → highlight-dependent diffusion → negative and paper transfer.
 - **XEROX / THIRD-GENERATION COPY** — direct paper transfer → three successive copier generations → scanner.
-- **RISOGRAPH / THREE-PLATE** — CMY separations → independent plate offsets and halftone → ink absorption and paper surface → scanner.
+- **RISOGRAPH / THREE-PLATE** — CMYK+A separation → independent plate offsets and halftone → ink absorption and paper surface → scanner.
+- **OFFSET / FOUR-COLOUR PROCESS** — higher black generation, tighter registration and finer angled screens on coated stock.
+- **STENCIL / SPOT-INK DUPLICATOR** — stochastic FM dots, loose registration and absorbent stock.
 - **SILVER GELATIN / MATTE COTTON** — panchromatic negative → matte cotton paper → scanner.
 
 Night camcorder, PAL home video and CRT looks remain in the earlier Canvas effect model. A full temporal tape/CRT simulation is not claimed yet.
