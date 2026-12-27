@@ -13,7 +13,10 @@ const PATCHES=[
  {id:"neutral-25",rgb:[190,190,190],kind:"solid"},
  {id:"neutral-50",rgb:[128,128,128],kind:"solid"},
  {id:"neutral-75",rgb:[64,64,64],kind:"solid"},
- {id:"neutral-10",rgb:[230,230,230],kind:"solid"},\n {id:"neutral-90",rgb:[26,26,26],kind:"solid"},\n {id:"fine-lines",rgb:[128,128,128],kind:"fine-lines"},\n {id:"slanted-edge",rgb:[128,128,128],kind:"slanted-edge"}
+ {id:"neutral-10",rgb:[230,230,230],kind:"solid"},
+ {id:"neutral-90",rgb:[26,26,26],kind:"solid"},
+ {id:"fine-lines",rgb:[128,128,128],kind:"fine-lines"},
+ {id:"slanted-edge",rgb:[128,128,128],kind:"slanted-edge"}
 ];
 const GRID={columns:4,rows:4,left:.105,top:.13,width:.79,height:.72,gapX:.012,gapY:.014};
 const FIDUCIALS=[{x:.035,y:.045},{x:.965,y:.045},{x:.965,y:.955},{x:.035,y:.955}];
@@ -33,8 +36,10 @@ function createChart(canvas){
  ctx.font="14px monospace";ctx.fillText("CAL-01 · VERSION 1 · DO NOT SCALE AFTER PRINT",Math.round(w*.105),Math.round(h*.095));
  PATCHES.forEach((patch,index)=>{
   const r=patchRect(index),x=Math.round(r.x*w),y=Math.round(r.y*h),pw=Math.round(r.width*w),ph=Math.round(r.height*h);
-  if(patch.id==="fine-lines"){
+  if(patch.kind==="fine-lines"){
    for(let xx=0;xx<pw;xx++){ctx.fillStyle=xx%8<4?"#000":"#fff";ctx.fillRect(x+xx,y,1,ph);}
+  }else if(patch.kind==="slanted-edge"){
+   ctx.fillStyle="#fff";ctx.fillRect(x,y,pw,ph);ctx.fillStyle="#000";ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+pw*.52,y);ctx.lineTo(x+pw*.48,y+ph);ctx.lineTo(x,y+ph);ctx.closePath();ctx.fill();
   }else{ctx.fillStyle="rgb("+patch.rgb.join(",")+")";ctx.fillRect(x,y,pw,ph);}
   ctx.strokeStyle="#777";ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,pw-1,ph-1);
   ctx.fillStyle="#111";ctx.font="13px monospace";ctx.fillText(patch.id.toUpperCase(),x+8,y+19);
@@ -136,7 +141,9 @@ function analyzeScan(image,chart,corners,metadata={}){
  const neutrals=measurements.filter(p=>p.id.startsWith("neutral-"));
  const channelGain=[0,1,2].map(c=>white.reference[c]/Math.max(.01,white.measured[c]));
  const neutralBias=[0,1,2].map(c=>neutrals.reduce((s,p)=>s+p.delta[c],0)/Math.max(1,neutrals.length));
- const density=black.measured.map((v,i)=>-Math.log10(Math.max(1/255,v)/Math.max(1/255,white.measured[i])));\n const edgePatch=chart.patches.find(p=>p.id==="slanted-edge");\n const edge=edgePatch?measureSlantedEdge(image,edgePatch.rect,h):{method:"not-present",samples:0,transitionWidthPx:null,profilesPx:[]};
+ const density=black.measured.map((v,i)=>-Math.log10(Math.max(1/255,v)/Math.max(1/255,white.measured[i])));
+ const edgePatch=chart.patches.find(p=>p.id==="slanted-edge");
+ const edge=edgePatch?measureSlantedEdge(image,edgePatch.rect,h):{method:"not-present",samples:0,transitionWidthPx:null,profilesPx:[]};
  const rmse=Math.sqrt(measurements.reduce((s,p)=>s+p.delta.reduce((q,d)=>q+d*d,0),0)/(measurements.length*3));
  const suggestions={paperWhiteGain:channelGain,neutralBias,blackOpticalDensity:density,meanPatchRmse:rmse};
  return {schema:"eli-lab-print-calibration",version:VERSION,createdAt:new Date().toISOString(),chart:{id:"CAL-01",version:chart.version},scan:{width:image.width,height:image.height,...metadata},registration:{homography:h,corners:corners.map(p=>({x:p.x,y:p.y}))},measurements,edge,suggestions,quality:{patchCount:measurements.length,meanPatchRmse:rmse,edgeSamples:edge.samples,registration:"manual-four-point-projective",physicalReference:true}};
