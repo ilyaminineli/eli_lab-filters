@@ -1,6 +1,6 @@
-import {LOOKS,EFFECTS} from "./looks.js";
-import {RenderEngine,seeded} from "./engine.js";
-import {createSampleScene,composeScene} from "./sample-scene.js";
+const {LOOKS,EFFECTS}=window.ELIFiltersCatalog;
+const {RenderEngine,seeded}=window.ELIFiltersEngine;
+const {createSampleScene,composeScene}=window.ELIFiltersScene;
 const $=s=>document.querySelector(s),engine=new RenderEngine();
 let chain=[],selected=null,view="compare",wipe=42,layers=[];
 const clone=v=>JSON.parse(JSON.stringify(v));
