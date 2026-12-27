@@ -78,16 +78,20 @@ function film(ctx,source,c,scratch,p,seed){
   const i=(y*w+x)*4,l=(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/255,n=noise[Math.floor(y/cell)*cols+Math.floor(x/cell)],fine=(rng()-.5)*p.grain*18;
   const toe=p.toe*(1-l)*(1-l),shoulder=p.shoulder*l*l,cross=p.crossProcess;
   const grainBase=(n+fine)/255,chroma=(rng()-.5)*p.chromaGrain*34;
-  const input=[d[i]/255,d[i+1]/255,d[i+2]/255],out=[];
+  const input=[d[i]/255,d[i+1]/255,d[i+2]/255],curve=[],out=[];
   for(let k=0;k<3;k++){
    const crossover=stock.shadow[k]*(1-l)*(1-l)+stock.mid[k]*4*l*(1-l)+stock.highlight[k]*l*l;
    let v=.5+(input[k]+crossover-.5)*stock.contrast;
    v+=k===0?shoulder-toe+p.temperature*.13:k===1?p.tint*.1:-shoulder*.3-toe*.25-p.temperature*.13;
    if(k===0)v+=cross*(l-.5)*.12;
    if(k===2)v-=cross*(l-.5)*.1;
-   const fade=p.fade;
+   curve[k]=clamp(v);
+  }
+  const curveLuma=.2126*curve[0]+.7152*curve[1]+.0722*curve[2];
+  for(let k=0;k<3;k++){
    const grainNoise=grainBase*stock.grain[k]+(k===0?chroma/255:k===2?-chroma/255:0);
-   out[k]=clamp((.5+(v-.5)*stock.saturation*(1+cross*.12))*(1-fade)+fade*.48+grainNoise);
+   const chromaAdjusted=curveLuma+(curve[k]-curveLuma)*stock.saturation*(1+cross*.12);
+   out[k]=clamp(chromaAdjusted*(1-p.fade)+p.fade*.48+grainNoise);
   }
   d[i]=out[0]*255;d[i+1]=out[1]*255;d[i+2]=out[2]*255;
  }
@@ -202,7 +206,7 @@ function crt(ctx,source,c,p,scratch){
    if(mask.pattern==="grille"){const t=x%3;gains=t===0?[1,.32,.28]:t===1?[.3,1,.32]:[.28,.34,1];}
    else if(mask.pattern==="shadow"){const t=(x+Math.floor(y/2))%3,slot=y%3===0?.78:1;gains=(t===0?[1,.4,.38]:t===1?[.38,1,.42]:[.4,.42,1]).map(v=>v*slot);}
    else {const t=x%3,slot=y%4===0?.68:1;gains=(t===0?[1,.45,.4]:t===1?[.42,1,.45]:[.45,.48,1]).map(v=>v*slot);}
-   for(let k=0;k<3;k++){const phosphorGain=1+(gains[k]-1)*p.phosphor;d[i+k]=clamp(base[k]*(1-p.mask*.18*profile.mask)*phosphorGain*255);}
+   for(let k=0;k<3;k++){const phosphorGain=1+(gains[k]-1)*p.phosphor*p.mask;d[i+k]=clamp(base[k]*(1-p.mask*.18*profile.mask)*phosphorGain)*255;}
   }
   ctx.putImageData(im,0,0);
  }
