@@ -7,6 +7,7 @@ const PROCESS_DEFS={
  "crisp-diffusion":{version:1,domain:"raster-field",input:"linear-radiance",output:"linear-radiance",name:"Highlight-dependent diffusion"},
  "film-develop":{version:1,domain:"raster-field",input:"linear-radiance",output:"negative-density",name:"Photochemical film development"},
  "silver-gelatin-print":{version:1,domain:"raster-field",input:"negative-density",output:"paper-reflectance",name:"Negative-to-paper exposure"},
+ "digital-to-paper":{version:1,domain:"raster-field",input:"linear-radiance",output:"paper-reflectance",name:"Digital image to ink/paper transfer"},
  "paper-surface":{version:1,domain:"raster-field",input:"paper-reflectance",output:"paper-reflectance",name:"Paper fibre and tooth"},
  "xerox-generation":{version:1,domain:"raster-field",input:"paper-reflectance",output:"paper-reflectance",name:"Electrophotographic copy generation"},
  "scanner-capture":{version:1,domain:"raster-field",input:"paper-reflectance",output:"linear-radiance",name:"Flatbed scanner capture"}
@@ -64,9 +65,13 @@ function createOutputLike(input,name,representation,units,range={min:0,max:1}){
   representation,units,channelNames:["red","green","blue","alpha"],range,alphaChannel:3
  });
 }
+function resolveProfile(collection,value){
+ if(Number.isInteger(value))return collection[value]||collection[0];
+ return collection.find(item=>item.id===value)||collection[0];
+}
 function processHalation(input,p,seed){
  if(input.representation!=="linear-radiance")throw new TypeError("Optical halation requires linear-radiance");
- const reduced=downsampleRGB(input),profile=P.OPTICAL_MATERIALS.find(x=>x.id===p.opticalProfile)||P.OPTICAL_MATERIALS[0];
+ const reduced=downsampleRGB(input),profile=resolveProfile(P.OPTICAL_MATERIALS,p.opticalProfile);
  const threshold=Math.max(0,Number(p.threshold??.72)),strength=clamp(p.strength??.35),radius=Math.max(.25,Number(p.radius??14))*reduced.scale;
  const highlight=new Float32Array(reduced.data.length);
  for(let i=0;i<reduced.data.length;i+=3){
@@ -115,10 +120,7 @@ function processDiffusion(input,p,seed){
  output.metadata={operator:"highlight-dependent-diffusion",seed,workingScale:reduced.scale};
  return output;
 }
-function resolveFilm(p){
- const profile=P.FILM_MATERIALS.find(x=>x.id===p.filmProfile)||P.FILM_MATERIALS[0];
- return profile;
-}
+function resolveFilm(p){return resolveProfile(P.FILM_MATERIALS,p.filmProfile);}
 function processFilmDevelop(input,p,seed){
  if(input.representation!=="linear-radiance")throw new TypeError("Film development requires linear-radiance");
  const profile=resolveFilm(p),stops=Number(p.exposureStops??0),exposure=Math.pow(2,Math.max(-6,Math.min(6,stops)));
@@ -143,9 +145,7 @@ function processFilmDevelop(input,p,seed){
  output.metadata={operator:"sensitometric-negative-development",profile:profile.id,seed,exposureStops:stops};
  return output;
 }
-function resolvePaper(p){
- return P.PAPER_MATERIALS.find(x=>x.id===p.paperProfile)||P.PAPER_MATERIALS[0];
-}
+function resolvePaper(p){return resolveProfile(P.PAPER_MATERIALS,p.paperProfile);}
 function processPaperPrint(input,p,seed){
  if(input.representation!=="negative-density")throw new TypeError("Paper printing requires negative-density");
  const profile=resolvePaper(p),stops=Number(p.exposureStops??0),exposure=Math.pow(2,Math.max(-6,Math.min(6,stops)));
@@ -161,6 +161,20 @@ function processPaperPrint(input,p,seed){
   d[i+3]=src[i+3];
  }
  output.metadata={operator:"negative-to-paper-transfer",profile:profile.id,seed,exposureStops:stops};
+ return output;
+}
+function processDigitalToPaper(input,p,seed){
+ if(input.representation!=="linear-radiance")throw new TypeError("Digital print exposure requires linear-radiance");
+ const profile=resolvePaper(p),exposure=Math.pow(2,Math.max(-6,Math.min(6,Number(p.exposureStops??0)))),gamma=Math.max(.2,Number(p.gamma??1.12)),inkDensity=clamp(p.inkDensity??.94);
+ const output=createOutputLike(input,"paper-reflectance / direct-print / "+profile.id,"paper-reflectance","relative-reflectance"),src=input.data,d=output.data;
+ for(let i=0;i<src.length;i+=4){
+  for(let c=0;c<3;c++){
+   const exposed=clamp(src[i+c]*exposure),coverage=Math.pow(1-exposed,gamma);
+   d[i+c]=clamp(profile.whitePoint[c]*(1-coverage*inkDensity));
+  }
+  d[i+3]=src[i+3];
+ }
+ output.metadata={operator:"digital-to-paper-transfer",profile:profile.id,seed,exposureStops:p.exposureStops??0};
  return output;
 }
 function processPaperSurface(input,p,seed){
@@ -184,7 +198,7 @@ function blurSingleChannel(data,width,height,sigma){
 }
 function processXerox(input,p,seed){
  if(input.representation!=="paper-reflectance")throw new TypeError("Xerox generation requires paper-reflectance");
- const machine=P.XEROX_MACHINES.find(x=>x.id===p.machineProfile)||P.XEROX_MACHINES[0];
+ const machine=resolveProfile(P.XEROX_MACHINES,p.machineProfile);
  const paper=resolvePaper({paperProfile:p.paperProfile||"office-copier"});
  let current=F.cloneField(input,"xerox-source"),w=input.width,h=input.height;
  const generations=Math.max(1,Math.min(6,Math.round(p.generations??2))),rng=seeded(seed);
@@ -248,6 +262,7 @@ function applyMaterialProcess(state,node){
   case"crisp-diffusion":output=processDiffusion(input,p,seed);break;
   case"film-develop":output=processFilmDevelop(input,p,seed);break;
   case"silver-gelatin-print":output=processPaperPrint(input,p,seed);break;
+  case"digital-to-paper":output=processDigitalToPaper(input,p,seed);break;
   case"paper-surface":output=processPaperSurface(input,p,seed);break;
   case"xerox-generation":output=processXerox(input,p,seed);break;
   case"scanner-capture":output=processScannerCapture(input,p,seed);break;
