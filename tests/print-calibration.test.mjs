@@ -22,7 +22,7 @@ test("patch measurements recover neutral scan and export provenance",()=>{
  const chart={version:1,patches:[{id:"paper-white",rgb:[245,242,232],rect:{x:.1,y:.1,width:.2,height:.2}},{id:"rich-black",rgb:[24,24,24],rect:{x:.4,y:.1,width:.2,height:.2}},{id:"neutral-50",rgb:[128,128,128],rect:{x:.7,y:.1,width:.2,height:.2}}]};
  const scan=image(200,120,()=>[245,242,232]);
  const corners=[{x:0,y:0},{x:199,y:0},{x:199,y:119},{x:0,y:119}];
- const result=C.analyzeScan(scan,chart,corners,{stock:"test-stock",process:"offset"});
+ const result=C.analyzeScan(scan,chart,corners,{stock:"test-stock",process:"offset",physicalReferenceConfirmed:true});
  assert.equal(result.quality.physicalReference,true);
  assert.equal(result.measurements.length,3);
  assert.ok(Math.abs(result.measurements[0].measured[0]-245/255)<.01);
