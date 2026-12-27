@@ -92,6 +92,12 @@ The microscope exposes the original input and each real intermediate stage. Inte
 
 This diagnostic path was added after the earlier grime sampler produced invalid values that appeared as black output. The corrected sampler is guarded, and the material graph stops on non-finite field output.
 
+## Material comparison and image import
+
+The source/output wipe is aligned to the actual `object-fit: contain` image rectangle inside the preview frame. Its draggable pointer mapping excludes letterbox margins, and resize events recompute the contained viewport. This keeps the wipe position visually attached to image pixels for tall, wide and responsive previews.
+
+The output and comparison canvases are resized to the imported source's actual backing dimensions whenever a new source is loaded. Local image import prefers `createImageBitmap` with EXIF orientation normalization, falls back to the browser Image decoder, validates decoded dimensions, closes temporary bitmaps and resets the file input so the same image can be imported again. Large sources are retained at original dimensions, but typed material fields currently enforce the documented 24-megapixel allocation ceiling.
+
 ## Material provenance and genealogy
 
 The **MATERIAL HISTORY** panel records committed transfers as a directed artifact graph:
