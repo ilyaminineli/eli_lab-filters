@@ -242,7 +242,7 @@ function processRisographTransfer(input,p,seed){
  const frequency=Math.max(.005,Math.min(.5,Number(p.screenFrequency??system.screenFrequency)/1000));
  const mode=Number(p.screenMode??(system.screenMode==="fm"?1:0));
  const angles=(p.screenAngles||[15,75,0,45]).map(value=>Number(value)*Math.PI/180);
- const offsets=[[-.72,.2],[.43,-.36],[.16,.64],[0,0]].map(([x,y])=>[x*registration,y*registration]);
+ const offsets=[[-.72,.2],[.43,-.36],[.16,.64],[0,0]].map(([x,y])=>{const px=x*registration,py=y*registration;return [px===0?0:px,py===0?0:py];});
  const trapEfficiency=clamp(p.trapEfficiency??system.trapEfficiency??.86);
  const trapCompensation=clamp(p.trapCompensation??system.trapCompensation??.3);
  const edgeSpread=Math.max(0,Math.min(3,Number(p.edgeSpread??system.edgeSpread??.8)));
