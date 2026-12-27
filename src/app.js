@@ -2,6 +2,7 @@ const {LOOKS,EFFECTS}=window.ELIFiltersCatalog;
 const {RenderEngine,seeded}=window.ELIFiltersEngine;
 const {createSampleScene,composeScene}=window.ELIFiltersScene;
 const History=window.ELIFiltersMaterialHistory;
+const PreviewGeometry=window.ELIFiltersPreviewGeometry;
 const $=s=>document.querySelector(s),engine=new RenderEngine();
 let chain=[],selected=null,view="compare",wipe=42,layers=[];
 let rootSourceCanvas=null,baseCanvas=null,history=null,compareLabel="ORIGINAL SOURCE";
@@ -15,9 +16,12 @@ function persistHistory(){
 }
 function setCompareCanvas(canvas,label){
  compareLabel=label||"HISTORICAL ARTIFACT";
- const target=$("#sourceCanvas");target.width=canvas.width;target.height=canvas.height;
- target.getContext("2d").clearRect(0,0,target.width,target.height);target.getContext("2d").drawImage(canvas,0,0);
- $("#previewLabel").textContent=view==="compare"?"COMPARE / "+compareLabel:"COMPARE BASE / "+compareLabel;
+ const target=$("#sourceCanvas");
+ if(target.width!==canvas.width)target.width=canvas.width;
+ if(target.height!==canvas.height)target.height=canvas.height;
+ const ctx=target.getContext("2d");ctx.clearRect(0,0,target.width,target.height);
+ ctx.drawImage(canvas,0,0,canvas.width,canvas.height);
+ updatePreviewMode();
 }
 function sourceHistory(source,name){
  const fingerprint=History.fingerprintCanvas(source),fresh=History.createHistory({fingerprint,width:source.width,height:source.height,name});
@@ -32,18 +36,23 @@ function renderHistoryArtifact(nodeId){
  return History.replayHistory(history,nodeId,rootSourceCanvas,()=>new RenderEngine()).canvas;
 }
 function loadSource(canvas,name){
- rootSourceCanvas=canvas;baseCanvas=canvas;history=sourceHistory(canvas,name);chain=[];selected=null;
- engine.setSource(canvas);engine.seed=1;
- $("#previewFrame").style.aspectRatio=canvas.width+" / "+canvas.height;
- $("#sourceName").textContent=name;$("#sourceSize").textContent=canvas.width+" × "+canvas.height;$("#previewResolution").textContent=canvas.width+" × "+canvas.height;
- $("#sourceCanvas").width=canvas.width;$("#sourceCanvas").height=canvas.height;
- setCompareCanvas(canvas,"ORIGINAL SOURCE");
+ if(!canvas||!Number.isSafeInteger(canvas.width)||!Number.isSafeInteger(canvas.height)||canvas.width<1||canvas.height<1)throw new TypeError("Imported image has invalid dimensions");
+ const owned=document.createElement("canvas");owned.width=canvas.width;owned.height=canvas.height;
+ owned.getContext("2d",{willReadFrequently:true}).drawImage(canvas,0,0,canvas.width,canvas.height);
+ const nextHistory=sourceHistory(owned,name);
+ rootSourceCanvas=owned;baseCanvas=owned;history=nextHistory;chain=[];selected=null;
+ engine.setSource(owned);engine.seed=1;
+ $("#previewFrame").style.aspectRatio=owned.width+" / "+owned.height;
+ $("#sourceName").textContent=name;$("#sourceSize").textContent=owned.width+" × "+owned.height;$("#previewResolution").textContent=owned.width+" × "+owned.height;
+ for(const id of ["sourceCanvas","outputCanvas"]){const target=$("#"+id);target.width=owned.width;target.height=owned.height;}
+ setCompareCanvas(owned,"ORIGINAL SOURCE");
  const active=History.getNode(history,history.activeNodeId);
  if(active.kind==="artifact"){
   try{baseCanvas=renderHistoryArtifact(active.id);engine.setSource(baseCanvas);status("MATERIAL HISTORY RESTORED / "+active.label);}
-  catch(error){history=History.createHistory({fingerprint:history.source.fingerprint,width:canvas.width,height:canvas.height,name});baseCanvas=canvas;engine.setSource(canvas);status("HISTORY REPLAY FAILED / "+error.message);}
+  catch(error){history=History.createHistory({fingerprint:history.source.fingerprint,width:owned.width,height:owned.height,name});baseCanvas=owned;engine.setSource(owned);status("HISTORY REPLAY FAILED / "+error.message);}
  }
- renderStack();renderInspector();render();renderLookList();renderHistory();
+ wipe=42;$("#wipeRange").value=String(wipe);
+ renderStack();renderInspector();render();renderLookList();renderHistory();updatePreviewMode();
 }
 function rebuildScene(){if(layers.length)loadSource(composeScene(layers),"SAMPLE SCENE / PATHS CROSSING");}
 function render(){
@@ -216,7 +225,26 @@ function importHistoryFile(file){
  };
  reader.readAsText(file);
 }
-function updatePreviewMode(){const wipeEl=$("#sourceWipe"),line=$("#wipeLine"),shownWipe=view==="source"?100:wipe;wipeEl.style.clipPath="inset(0 "+(100-shownWipe)+"% 0 0)";wipeEl.style.display=view==="output"?"none":"block";line.style.display=view==="compare"?"flex":"none";line.style.left=wipe+"%";$("#outputCanvas").style.visibility=view==="source"?"hidden":"visible";$("#previewLabel").textContent=view==="compare"?"COMPARE / "+compareLabel+" ↔ CURRENT":view.toUpperCase();$("#wipeRange").disabled=view!=="compare";}
+function updatePreviewViewport(){
+ const frame=$("#previewFrame"),image=$("#outputCanvas"),overlay=$("#sourceWipe"),line=$("#wipeLine"),rect=frame.getBoundingClientRect();
+ if(!rect.width||!rect.height||!image.width||!image.height)return null;
+ const fitted=PreviewGeometry.containRect(rect.width,rect.height,image.width,image.height);
+ overlay.style.left=fitted.left+"px";overlay.style.top=fitted.top+"px";
+ overlay.style.width=fitted.width+"px";overlay.style.height=fitted.height+"px";
+ line.style.top=fitted.top+"px";line.style.height=fitted.height+"px";line.style.bottom="auto";
+ return fitted;
+}
+function updatePreviewMode(){
+ const wipeEl=$("#sourceWipe"),line=$("#wipeLine"),fitted=updatePreviewViewport();
+ const shownWipe=view==="source"?100:wipe;
+ wipeEl.style.clipPath="inset(0 "+(100-shownWipe)+"% 0 0)";
+ wipeEl.style.display=view==="output"?"none":"block";
+ line.style.display=view==="compare"?"flex":"none";
+ if(fitted)line.style.left=(fitted.left+fitted.width*wipe/100)+"px";
+ $("#outputCanvas").style.visibility=view==="source"?"hidden":"visible";
+ $("#previewLabel").textContent=view==="compare"?"COMPARE / "+compareLabel+" ↔ CURRENT":view.toUpperCase();
+ $("#wipeRange").disabled=view!=="compare";
+}
 function allLooks(){let saved=[];try{saved=JSON.parse(localStorage.getItem("eli-filters-saved-looks")||"[]");}catch{}return [...LOOKS,...saved];}
 function drawLookPreview(canvas,look){
  const w=canvas.width,h=canvas.height,ctx=canvas.getContext("2d");
@@ -273,10 +301,44 @@ function renderInspector(){
 }
 function addEffect(type){chain.push({id:uid(),type,params:clone(EFFECTS[type].defaults),enabled:true});selected=chain.at(-1).id;renderStack();renderInspector();render();}
 $("#addEffect").onclick=()=>{$("#effectChoices").innerHTML=Object.entries(EFFECTS).map(([type,s])=>'<button type="button" data-add="'+type+'"><b>'+s.name+'</b><small>'+s.family+'</small></button>').join("");$("#effectChoices").querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{$("#effectDialog").close();addEffect(b.dataset.add);});$("#effectDialog").showModal();};
-$("#imageInput").onchange=e=>{const file=e.target.files?.[0];if(!file)return;const img=new Image();img.onload=()=>{const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext("2d").drawImage(img,0,0);layers=[];renderLayers();loadSource(c,file.name);URL.revokeObjectURL(img.src);status("IMAGE LOADED / LOCAL");};img.onerror=()=>status("IMAGE DECODE FAILED");img.src=URL.createObjectURL(file);};
+async function decodeImportedImage(file){
+ if(!file||!file.type.startsWith("image/"))throw new TypeError("Choose a supported raster image file");
+ if(typeof createImageBitmap==="function"){
+  try{return await createImageBitmap(file,{imageOrientation:"from-image"});}
+  catch(firstError){
+   try{return await createImageBitmap(file);}
+   catch(secondError){/* Fall through to the Image decoder for SVG / browser-specific formats. */}
+  }
+ }
+ const url=URL.createObjectURL(file);
+ try{
+  const image=new Image();image.decoding="async";image.src=url;
+  if(typeof image.decode==="function")await image.decode();
+  else await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error("Browser could not decode this image"));});
+  if(!image.naturalWidth||!image.naturalHeight)throw new Error("Decoded image has empty dimensions");
+  return {width:image.naturalWidth,height:image.naturalHeight,drawTo(ctx){ctx.drawImage(image,0,0);},close(){}};
+ }finally{URL.revokeObjectURL(url);}
+}
+$("#imageInput").onchange=async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ status("DECODING IMAGE / "+file.name);
+ let bitmap=null;
+ try{
+  bitmap=await decodeImportedImage(file);
+  const width=bitmap.width||bitmap.naturalWidth,height=bitmap.height||bitmap.naturalHeight;
+  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1)throw new Error("Image decoder returned invalid dimensions");
+  const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});
+  if(bitmap.drawTo)bitmap.drawTo(ctx);else ctx.drawImage(bitmap,0,0,width,height);
+  layers=[];renderLayers();loadSource(canvas,file.name);
+  const megapixels=width*height/1e6;
+  status("IMAGE LOADED / "+width+"×"+height+(megapixels>24?" · LARGE SOURCE / MATERIAL FIELD LIMIT 24 MP":" · ORIENTATION NORMALIZED"));
+ }catch(error){status("IMAGE IMPORT FAILED / "+error.message);}
+ finally{bitmap?.close?.();e.target.value="";}
+};
 $("#wipeRange").oninput=e=>{wipe=Number(e.target.value);updatePreviewMode();};
 let dragging=false;$("#previewFrame").addEventListener("pointerdown",e=>{if(view!=="compare")return;dragging=true;$("#previewFrame").setPointerCapture(e.pointerId);updateWipe(e);});$("#previewFrame").addEventListener("pointermove",e=>{if(dragging)updateWipe(e);});$("#previewFrame").addEventListener("pointerup",()=>dragging=false);$("#previewFrame").addEventListener("pointercancel",()=>dragging=false);
-function updateWipe(e){const r=$("#previewFrame").getBoundingClientRect();wipe=Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100));$("#wipeRange").value=wipe;updatePreviewMode();}
+function updateWipe(e){const r=$("#previewFrame").getBoundingClientRect(),fitted=updatePreviewViewport();if(!fitted)return;wipe=PreviewGeometry.percentFromClientX(e.clientX,r.left,fitted);$("#wipeRange").value=String(wipe);updatePreviewMode();}
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x===b));updatePreviewMode();});
 function randomize(){
  const seed=Number($("#variationSeed").value)||1,amount=Number($("#variationAmount").value),rng=seeded(seed);
@@ -444,4 +506,4 @@ $("#calibrationExport").onclick=()=>{
  a.href=url;a.download="eli-lab-print-calibration.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);calibrationStatus("CALIBRATION REPORT EXPORTED");
 };
 
-init();
+init();\nwindow.addEventListener("resize",()=>updatePreviewMode());\n
