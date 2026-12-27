@@ -72,9 +72,9 @@ test("evaluates a digital-to-paper, copier and scanner chain with finite diagnos
   {id:"scan",type:"scanner-capture",parameters:{sensorNoise:.002},seed:43}
  ],101);
  assert.equal(result.outputRepresentation,"linear-radiance");
- assert.equal(result.diagnostics.length,4);
+ assert.equal(result.diagnostics.length,5);
  assert.ok(result.diagnostics.every(entry=>entry.valid));
- assert.equal(result.state.currentField,"scan@3");
+ assert.equal(result.state.currentField,"scan@4");
  const output=Array.from(writes.at(-1));
  assert.equal(output.length,16);
  assert.ok(output.some((value,index)=>index%4!==3&&value>0));
@@ -88,7 +88,7 @@ test("film development and silver-gelatin printing preserve valid typed fields",
   {type:"scanner-capture",parameters:{sensorNoise:0}}
  ],7);
  assert.deepEqual(Array.from(result.diagnostics,entry=>entry.representation),[
-  "negative-density","paper-reflectance","linear-radiance"
+  "linear-radiance","negative-density","paper-reflectance","linear-radiance"
  ]);
  assert.ok(result.diagnostics.every(entry=>entry.stats.nonFiniteValues===0));
 });
@@ -96,6 +96,7 @@ test("film development and silver-gelatin printing preserve valid typed fields",
 test("rejects incompatible process input before mutating field state",()=>{
  const state=processes.createStateFromCanvas(sourceCanvas());
  assert.throws(()=>processes.applyMaterialProcess(state,{type:"paper-surface"}),/requires paper-reflectance/);
- assert.equal(state.diagnostics.length,0);
+ assert.equal(state.diagnostics.length,1);
+ assert.equal(state.diagnostics[0].type,"source");
  assert.equal(state.currentField,"source-linear-radiance");
 });
