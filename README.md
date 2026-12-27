@@ -42,13 +42,18 @@ Interactive rendering retains only the current full-resolution field plus bounde
 | Optical halation | Linear highlight extraction → multi-scale, profile-weighted optical scatter |
 | Crisp diffusion | Linear-light point-spread approximation → highlight-dependent veil and detail retention |
 | Film development | Linear radiance → sensitometric negative density, base fog and correlated grain |
-| Negative-to-paper print | Negative density → paper exposure response and reflectance |\n| Integral instant-film exposure / reveal | Linear radiance → explicit dye/developer/opacifier/receiver layer stack → paper reflectance |
-| Direct digital-to-paper approximation | Linear radiance → simplified direct paper reflectance transfer |\n| Electrophotographic toner transfer | Linear radiance → photoconductive exposure, latent image, developer, toner deposition and fusing → paper reflectance |
+| Negative-to-paper print | Negative density → paper exposure response and reflectance |
+| Integral instant-film exposure / reveal | Linear radiance → explicit dye/developer/opacifier/receiver layer stack → paper reflectance |
+| Direct digital-to-paper approximation | Linear radiance → simplified direct paper reflectance transfer |
+| Electrophotographic toner transfer | Linear radiance → photoconductive exposure, latent image, developer, toner deposition and fusing → paper reflectance |
 | Paper surface | Paper reflectance → fibre, tooth and directional microstructure |
-| CMYK separation | Linear radiance → independent cyan, magenta, yellow and black plate coverage plus preserved alpha |\n| Spot-colour master generation | Linear radiance → named, independently editable spot-colour coverage masters with preserved alpha |\n| Offset / risograph / stencil transfer | Named masters or CMYK plates → process-specific screened, registered ink deposition → paper reflectance |
+| CMYK separation | Linear radiance → independent cyan, magenta, yellow and black plate coverage plus preserved alpha |
+| Spot-colour master generation | Linear radiance → named, independently editable spot-colour coverage masters with preserved alpha |
+| Offset / risograph / stencil transfer | Named masters or CMYK plates → process-specific screened, registered ink deposition → paper reflectance |
 | Registered CMYK print transfer | CMYK+A → rotated geometric AM dots or seeded FM microdots, independent plate registration, ink trapping, edge spread, spectral absorption and substrate scatter |
 | Xerox generation | Paper reflectance → scanner MTF, feed registration, morphological toner growth and cumulative copy degradation with per-generation microscope metrics |
-| Scanner optics and sampling | Paper reflectance → MTF filtering, resolution sampling, shading and read-noise field |\n| Scanner capture | Paper reflectance → channel-adjusted scanner linear radiance |
+| Scanner optics and sampling | Paper reflectance → MTF filtering, resolution sampling, shading and read-noise field |
+| Scanner capture | Paper reflectance → channel-adjusted scanner linear radiance |
 
 Every process declares its required input and output representation. Random operators use explicit seeds. Non-finite output stops the chain and is reported rather than silently becoming black pixels.
 
