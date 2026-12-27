@@ -33,7 +33,7 @@ class RenderEngine{
    const params=Object.assign({},spec.defaults,node.params||{});
    if(spec.domain==="material"){
     if(!materialState)materialState=Material.createStateFromCanvas(input,{retainAllFields:false,microscopeMaxSide:384});
-    try{Material.applyMaterialProcess(materialState,Object.assign({},node,{parameters:params,seed:node.seed??this.seed+pass*97}));}
+    try{Material.applyMaterialProcess(materialState,Object.assign({},migrated,{parameters:params,seed:node.seed??this.seed+pass*97}));}
     catch(error){
      this.lastMaterialState=materialState;this.lastMaterialDiagnostics=materialState.diagnostics.slice();
      this.lastRenderError={nodeId:node.id,type:node.type,message:error.message};
@@ -47,7 +47,7 @@ class RenderEngine{
    const ctx=output.getContext("2d",{willReadFrequently:true});
    ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.filter="none";
    ctx.clearRect(0,0,this.width,this.height);ctx.drawImage(input,0,0);
-   applyEffect(node.type,input,output,params,this.scratch,this.seed+(node.seed||pass*97));
+   applyEffect(migrated.type,input,output,params,this.scratch,this.seed+(node.seed||pass*97));
    input=output;pass++;
   }
   flushMaterial();
