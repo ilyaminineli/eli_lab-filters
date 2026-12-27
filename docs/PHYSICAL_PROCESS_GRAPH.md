@@ -1,0 +1,124 @@
+# ELI LAB FILTERS — Physical Process Foundation
+
+**Status:** Active foundation work inside this repository only.  
+**Runtime:** Local-first HTML / CSS / JavaScript / Canvas 2D; no server or build step.  
+**Integration policy:** All process fields, operators, recipes, tests and authoring work remain isolated in `eli_lab-filters` until this foundation is coherent and validated. HENKEI integration is a final-stage task, not part of the current implementation.
+
+## 1. Design goal
+
+The target is not a collection of loosely related "retro" overlays. It is a modular material-imaging laboratory that approximates the physical history of an image as it passes through optics, film, photographic paper, ink/toner, reprographic devices and scanners.
+
+A process should model a cause and preserve the intermediate state needed by the next process. RGB is the display/output representation, not the universal internal model.
+
+The current implementation is a practical first-order model, not a calibrated scientific simulator. Profile curves, paper response and ink absorption are art-direction starting points. They are deliberately data-driven so they can be measured, compared and refined without rewriting operators.
+
+## 2. Typed material fields
+
+`src/material-fields.js` owns the representation contract.
+
+Every field declares:
+- width and height (positive safe integers; 24-megapixel allocation ceiling);
+- one to four channels with explicit channel names;
+- representation and physical-ish units;
+- numeric range and optional alpha channel;
+- Float32 storage and immutable-by-convention process outputs.
+
+Current representations:
+
+| Representation | Meaning | Channel layout |
+|---|---|---|
+| `linear-radiance` | Scene-linear light before display encoding | RGBA |
+| `negative-density` | Developed film optical density | RGB density + alpha |
+| `paper-reflectance` | Light reflected by paper/print | RGB reflectance + alpha |
+| `ink-coverage` | Separated print plate coverage | Cyan, magenta, yellow, alpha |
+
+The field set retains named intermediate outputs. Process descriptors and profile references are persistent data; typed-array planes and Canvas objects are runtime resources and are never serialized into a look or project document.
+
+sRGB decoding/encoding is explicit. Alpha is retained through every currently implemented photographic and print transfer.
+
+## 3. Process contracts
+
+`src/material-processes.js` owns the process registry and the typed graph validator. Each node declares its input representation and output representation. Incompatible order is rejected before execution; the engine does not silently guess a conversion.
+
+Current process sequence:
+
+| Operator | Input | Output | Model |
+|---|---|---|---|
+| `optical-halation` | linear-radiance | linear-radiance | Highlight extraction and three-scale Gaussian scatter with optical-profile spectral weighting |
+| `crisp-diffusion` | linear-radiance | linear-radiance | Reduced-resolution optical point-spread approximation, highlight-dependent veil and restrained detail retention |
+| `film-develop` | linear-radiance | negative-density | Per-layer sensitivity, exposure, toe/shoulder response, base fog and correlated coarse/fine grain |
+| `silver-gelatin-print` | negative-density | paper-reflectance | Negative transmission, paper exposure response, density curve and paper white point |
+| `digital-to-paper` | linear-radiance | paper-reflectance | Direct ink/toner coverage transfer to a specified substrate |
+| `paper-surface` | paper-reflectance | paper-reflectance | Low/mid-frequency fibre variation, tooth and directional surface texture |
+| `ink-separation` | linear-radiance | ink-coverage | CMY coverage separation retained as a distinct intermediate plane |
+| `risograph-transfer` | ink-coverage | paper-reflectance | Independent plate registration, AM angled halftone or FM stochastic dots, dot gain and spectral ink absorption |
+| `xerox-generation` | paper-reflectance | paper-reflectance | Scanner-density threshold, toner coverage, edge spread, background lift, generation-specific noise and repeated copy degradation |
+| `scanner-capture` | paper-reflectance | linear-radiance | Per-channel gain, exposure and sensor noise on a flatbed-capture path |
+
+The graph may be interleaved with the legacy Canvas 2D effect chain. When a legacy RGB effect follows a material process, the active material representation is explicitly rendered back to a Canvas image; a subsequent material stage starts a fresh linear-radiance field from that image. The conversion is visible in the resulting stage history, rather than hidden inside a process operator.
+
+## 4. Profiles are not effects
+
+`src/material-profiles.js` contains versioned data-only profiles:
+- film materials: daylight colour negative, tungsten negative, expired consumer negative, reversal-inspired, integral instant and panchromatic silver-gelatin negative;
+- paper materials: resin-coated colour gloss, warm fibre silver gelatin, matte cotton rag, uncoated newsprint and office copier stock;
+- optical systems: coated spherical, uncoated vintage and weak diffusion;
+- print systems: three-colour risograph, offset CMYK and stencil duplicator;
+- xerographic machines: first/second generation copier and low-cost copy shop.
+
+A profile describes a material/device response. An operator evaluates that response. A recipe composes operators and references profiles. This separation is mandatory for future profile measurement and calibration.
+
+Profile labels that mention known photographic families are **inspired approximations**, not claims of exact proprietary stock emulation. The current curves are not laboratory-measured characteristic curves.
+
+## 5. Microscope and numerical health
+
+The app's MATERIAL MICROSCOPE reports the source field and every material-stage output. Each record includes:
+- representation, dimensions and channel count;
+- finite/non-finite counts;
+- per-channel min/max/mean;
+- luminance range and mean;
+- alpha range, mean and transparent-pixel count;
+- a thumbnail rendered from the actual intermediate field.
+
+Invalid output stops the process chain with a visible error. The source canvas is not mutated. The microscope is based on the same field data used by the process evaluator; it is not a decorative histogram or a separate approximate renderer.
+
+## 6. Current look library
+
+Still-image and print looks now use the physical process nodes:
+- 35MM NEGATIVE / RC GLOSS;
+- EXPIRED C41 / WARM FIBRE PRINT;
+- INTEGRAL FILM / INSTANT PRINT;
+- OPTICAL HALATION / NEGATIVE SCAN;
+- XEROX / THIRD-GENERATION COPY;
+- RISOGRAPH / THREE-PLATE;
+- SILVER GELATIN / MATTE COTTON.
+
+The camcorder and CRT looks remain on the earlier video/display operators. Their temporal realism is a separate task; they are not claimed to simulate a fully calibrated tape transport or phosphor persistence model.
+
+Preset thumbnails are rendered from the current source through the actual preset chain at thumbnail resolution. They are no longer hand-drawn placeholder cards. Changing the source regenerates the previews.
+
+## 7. Determinism, safety and performance
+
+- Random operators derive their state from explicit seeds and stage identity.
+- Intermediate fields are size-limited; blur/scatter and xerox auxiliary buffers are downsampled to bounded working dimensions.
+- Field validation checks channel layout, alpha index, dimensions and typed-array length.
+- Every completed node is inspected for finite values before later stages can consume it.
+- All implemented material outputs preserve source alpha.
+- Tests cover representation transitions, invalid node order, film density monotonicity, print inversion, copier-generation accumulation, scanner channel gains, alpha preservation, deterministic output and finite-value failure reporting.
+
+Canvas 2D and typed arrays remain the current baseline. The blur kernels, grain and print response are deliberately modest first-order models. Full spectral radiometry, measured film characteristic curves, paper gloss/specular response, subpixel plate rasterisation, real halftone screening at calibrated DPI, toner electrostatics, fibre geometry and scanner MTF are not yet implemented. The renderer must not claim those capabilities until they have dedicated models and tests.
+
+## 8. Next foundation stages
+
+1. Add more print-transfer operators: measured halftone geometry, independent spot-ink profiles, edge trapping and paper absorption calibration.
+2. Improve film grain from correlated noise toward exposure-dependent clumped grain and channel/layer covariance.
+3. Add optical PSF presets with measured blur/scatter kernels and chromatic spread, then compare with actual reference scans.
+4. Make every preset's intermediate graph inspectable and editable, including generation-by-generation xerox history.
+5. Add temporal material fields only after the still-image field contracts and numerical tests are stable.
+6. Complete the FILTERS foundation, documentation and reproducible acceptance fixtures before any HENKEI integration work begins.
+
+## 9. HENKEI boundary
+
+For now, this repository owns the entire foundation: physical profile data, field representations, process operators, graph validation, microscope, presets, preview rendering and tests. The existing `ELI_LOOK` export is only a future interchange contract. Do not modify HENKEI, port code there, or treat a compatible type name as an implemented HENKEI renderer during this phase.
+
+Only after FILTERS is coherent and validated should the final integration task map these process descriptors to HENKEI's canonical renderer and ELIHK project model.
