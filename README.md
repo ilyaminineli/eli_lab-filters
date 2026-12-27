@@ -1,10 +1,10 @@
 # ELI LAB FILTERS
 
-A local-first, browser-native analog imaging laboratory. Open `index.html` in a modern browser. No build tool, package manager, backend or external image service is required.
+A local-first, browser-native analog imaging laboratory. Open `index.html` directly in a modern browser (including from `file://`). Ordered classic scripts avoid local ES-module CORS restrictions. No build tool, package manager, local server, backend or external image service is required.
 
 ## Signal-lab architecture
 The application is split into three systems:
-1. **Scene graph** — independently toggleable SVG/image layers, opacity and blend order. The included *Paths Crossing — Station Study* scene is authored as multiple SVG source layers.
+1. **Scene graph** — independently toggleable SVG/image layers, opacity and blend order. The included *Paths Crossing — Station Study* scene is authored as multiple SVG object layers plus a procedural raster optical plate.
 2. **Signal chain** — non-destructive ordered passes. Every pass reads the previous stage and writes into a separate ping-pong buffer. Effects can be bypassed, reordered, inspected or removed.
 3. **Look variation** — deterministic seeded parameter perturbation; user looks can be saved locally in browser storage.
 
