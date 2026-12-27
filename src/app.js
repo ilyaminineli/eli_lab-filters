@@ -179,6 +179,15 @@ function renderHistory(){
  const active=history.activeNodeId,branch=history.branches.find(item=>item.id===history.activeBranchId);
  statusEl.textContent=history.nodes.length+" ARTIFACT NODES / "+history.branches.length+" BRANCHES · ACTIVE "+(branch?.name||"—");
  host.replaceChildren();
+ const sourceNode=History.getNode(history,"source"),sourceRow=document.createElement("article");sourceRow.className="history-node";
+ const sourceDetail=document.createElement("div");sourceDetail.className="history-node-detail";
+ const sourceTitle=document.createElement("strong");sourceTitle.textContent="ORIGINAL SOURCE";
+ const sourceMeta=document.createElement("small");sourceMeta.textContent=sourceNode.width+"×"+sourceNode.height+" · IMMUTABLE INPUT";
+ sourceDetail.append(sourceTitle,sourceMeta);
+ const sourceActions=document.createElement("div");sourceActions.className="history-node-actions";
+ const sourceCompare=document.createElement("button");sourceCompare.type="button";sourceCompare.textContent="A/B";sourceCompare.onclick=compareOriginal;
+ const sourceBranch=document.createElement("button");sourceBranch.type="button";sourceBranch.textContent="BRANCH";sourceBranch.onclick=()=>branchFromArtifact("source");
+ sourceActions.append(sourceCompare,sourceBranch);sourceRow.append(sourceDetail,sourceActions);host.append(sourceRow);
  history.branches.forEach(item=>{
   const heading=document.createElement("div");heading.className="history-branch-heading";
   const name=document.createElement("b");name.textContent=item.name;
