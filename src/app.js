@@ -63,6 +63,12 @@ function renderMicroscope(){
   statsText.textContent=luminanceText+channelSummary+" · ALPHA "+(alpha?.mean===null||alpha?.mean===undefined?"—":alpha.mean.toFixed(3))+" · NON-FINITE "+stats.nonFiniteValues;
   const transition=document.createElement("small");transition.className="microscope-transition";transition.textContent=entry.input+"  →  "+entry.output;
   info.append(title,rep,statsText,transition);
+  const generations=field.metadata?.generationHistory;
+  if(Array.isArray(generations)&&generations.length){
+   const history=document.createElement("small");history.className="microscope-generation-history";
+   history.textContent=generations.map(item=>"GEN "+item.generation+" · MTF "+item.scannerMtf.toFixed(2)+" · DENS "+item.meanInputOpticalDensity.toFixed(3)+" · TONER "+item.meanTonerCoverage.toFixed(3)).join("  /  ");
+   info.append(history);
+  }
   const stateLabel=document.createElement("span");stateLabel.className="microscope-validity";stateLabel.textContent=entry.valid?"VALID":"INVALID";
   row.append(thumb,info,stateLabel);host.append(row);
  });
