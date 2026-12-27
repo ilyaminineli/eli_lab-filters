@@ -56,6 +56,25 @@ function cloneField(field,name=field.name){
  });
  copy.data.set(field.data);return copy;
 }
+function snapshotField(field,maxSide=384){
+ validateField(field);
+ const limit=Math.max(32,Math.min(1024,Math.floor(maxSide)));
+ const scale=Math.min(1,limit/Math.max(field.width,field.height));
+ const width=Math.max(1,Math.round(field.width*scale)),height=Math.max(1,Math.round(field.height*scale));
+ const preview=createField(field.name,width,height,field.channels,{
+  representation:field.representation,units:field.units,channelNames:field.channelNames,
+  range:field.range,alphaChannel:field.alphaChannel,
+  metadata:Object.assign({},field.metadata,{microscopePreview:{sourceWidth:field.width,sourceHeight:field.height,scale}})
+ });
+ const source=field.data,target=preview.data,channels=field.channels;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const sx=Math.min(field.width-1,Math.floor((x+.5)*field.width/width));
+  const sy=Math.min(field.height-1,Math.floor((y+.5)*field.height/height));
+  const from=(sy*field.width+sx)*channels,to=(y*width+x)*channels;
+  for(let channel=0;channel<channels;channel++)target[to+channel]=source[from+channel];
+ }
+ return preview;
+}
 class MaterialFieldSet{
  constructor(width,height){validateDimensions(width,height);this.width=width;this.height=height;this.fields=new Map();this.current=null;}
  set(name,field){
@@ -66,6 +85,7 @@ class MaterialFieldSet{
  get(name){const field=this.fields.get(name);if(!field)throw new Error("Material field not found: "+name);return field;}
  has(name){return this.fields.has(name);}
  names(){return [...this.fields.keys()];}
+ delete(name){return this.fields.delete(name);}
  clear(){this.fields.clear();this.current=null;}
 }
 function inspectField(field){
@@ -138,5 +158,5 @@ function fieldToCanvas(field,canvas,mode="auto"){
  }
  ctx.putImageData(image,0,0);return canvas;
 }
-global.ELIFiltersMaterialFields={MAX_FIELD_PIXELS,MAX_FIELD_BYTES,MaterialFieldSet,createField,cloneField,inspectField,srgbToLinear,linearToSrgb,canvasToLinearRadiance,fieldToCanvas,validateField};
+global.ELIFiltersMaterialFields={MAX_FIELD_PIXELS,MAX_FIELD_BYTES,MaterialFieldSet,createField,cloneField,snapshotField,inspectField,srgbToLinear,linearToSrgb,canvasToLinearRadiance,fieldToCanvas,validateField};
 })(window);
