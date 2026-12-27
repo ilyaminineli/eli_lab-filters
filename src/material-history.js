@@ -104,7 +104,8 @@ function validateDocument(document,sourceFingerprint,width,height){
    for(const step of node.recipe){
     if(!step||typeof step.type!=="string"||!step.type)throw new TypeError("Artifact "+node.id+" contains an invalid process descriptor");
     if(catalogue&&!own(catalogue,step.type))throw new Error("Artifact "+node.id+" uses an unavailable process type: "+step.type);
-    if(!step.parameters||typeof step.parameters!=="object"||Array.isArray(step.parameters))throw new TypeError("Artifact "+node.id+" has invalid process parameters");\n    if(step.profileRefs!==undefined&&!Array.isArray(step.profileRefs))throw new TypeError("Artifact "+node.id+" has invalid profile references");\n    for(const ref of step.profileRefs||[])if(!ref||typeof ref.parameter!=="string"||typeof ref.id!=="string"||!ref.snapshot||ref.snapshot.id!==ref.id)throw new TypeError("Artifact "+node.id+" has an invalid profile snapshot");
+    if(!step.parameters||typeof step.parameters!=="object"||Array.isArray(step.parameters))throw new TypeError("Artifact "+node.id+" has invalid process parameters");
+    if(step.profileRefs!==undefined&&!Array.isArray(step.profileRefs))throw new TypeError("Artifact "+node.id+" has invalid profile references");\n    for(const ref of step.profileRefs||[])if(!ref||typeof ref.parameter!=="string"||typeof ref.id!=="string"||!ref.snapshot||ref.snapshot.id!==ref.id)throw new TypeError("Artifact "+node.id+" has an invalid profile snapshot");
    }
    if(node.recipeHash&&node.recipeHash!==hashString(JSON.stringify(node.recipe)))throw new Error("Artifact "+node.id+" recipe hash mismatch");
    if(node.engineSeed!==undefined&&!Number.isFinite(Number(node.engineSeed)))throw new TypeError("Artifact "+node.id+" has an invalid engine seed");
