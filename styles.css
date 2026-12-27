@@ -26,3 +26,5 @@
 .microscope-validity{font:7px var(--mono);color:#a6c99b;writing-mode:vertical-rl}
 .microscope-invalid .microscope-validity{color:#dc8378}
 @media(max-width:720px){.microscope-rows{grid-template-columns:1fr}.microscope-row{grid-template-columns:88px minmax(0,1fr) auto}.microscope-thumb{width:88px;height:58px}}
+
+.microscope-generation-history{color:#d3b18a!important;opacity:.9}
