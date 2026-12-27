@@ -1,8 +1,9 @@
-import {EFFECTS} from "./looks.js";
-import {applyEffect} from "./effects.js";
-import {seeded} from "./utils.js";
-export {seeded} from "./utils.js";
-export class RenderEngine{
+(function(global){
+const {EFFECTS}=window.ELIFiltersCatalog;
+const {applyEffect}=window.ELIFiltersEffects;
+const {seeded}=window.ELIFiltersUtils;
+
+class RenderEngine{
  constructor(){this.source=null;this.width=1280;this.height=900;this.buffers=[document.createElement("canvas"),document.createElement("canvas")];this.scratch=document.createElement("canvas");this.seed=1;this.lastOutput=null;}
  setSource(canvas){this.source=canvas;this.width=canvas.width;this.height=canvas.height;for(const b of this.buffers){b.width=this.width;b.height=this.height;}this.scratch.width=this.width;this.scratch.height=this.height;this.lastOutput=canvas;}
  render(chain){
@@ -18,3 +19,5 @@ export class RenderEngine{
  }
  exportPNG(chain){const output=this.render(chain);return output?output.toDataURL("image/png"):null;}
 }
+global.ELIFiltersEngine={RenderEngine,seeded};
+})(window);
