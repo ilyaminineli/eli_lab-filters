@@ -27,20 +27,9 @@ function sourceHistory(source,name){
  }catch(error){status("HISTORY RECOVERY FAILED / "+error.message);}
  return fresh;
 }
-function recipeNodes(recipe){
- return recipe.map(step=>({id:step.id,type:step.type,enabled:step.enabled!==false,params:clone(step.parameters||{}),seed:step.seed}));
-}
 function renderHistoryArtifact(nodeId){
  if(!rootSourceCanvas||!history)throw new Error("No source image is available for history replay");
- const replayEngine=new RenderEngine();let canvas=rootSourceCanvas;
- const lineage=History.getLineage(history,nodeId);
- for(const artifact of lineage){
-  if(artifact.kind!=="artifact")continue;
-  replayEngine.setSource(canvas);replayEngine.seed=artifact.engineSeed||1;
-  canvas=replayEngine.render(recipeNodes(artifact.recipe));
-  if(!canvas)throw new Error("History replay produced no output at "+artifact.id);
- }
- return canvas;
+ return History.replayHistory(history,nodeId,rootSourceCanvas,()=>new RenderEngine()).canvas;
 }
 function loadSource(canvas,name){
  rootSourceCanvas=canvas;baseCanvas=canvas;history=sourceHistory(canvas,name);chain=[];selected=null;
