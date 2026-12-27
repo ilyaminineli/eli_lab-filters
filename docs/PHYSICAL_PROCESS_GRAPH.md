@@ -32,7 +32,7 @@ Current representations:
 | `paper-reflectance` | Light reflected by paper/print | RGB reflectance + alpha |
 | `ink-coverage` | Separated print plate coverage | Cyan, magenta, yellow, black and alpha (CMYK+A) |
 
-The field set retains named intermediate outputs. Process descriptors and profile references are persistent data; typed-array planes and Canvas objects are runtime resources and are never serialized into a look or project document.
+Interactive rendering retains only the current full-resolution field. Earlier stages are stored as bounded microscope snapshots (maximum side 384 px), while their numeric diagnostics are calculated from the full-resolution field before compaction. The standalone graph evaluator can retain full intermediates for tests and controlled inspection. Process descriptors and profile references are persistent data; typed-array planes and Canvas objects are runtime resources and are never serialized into a look or project document.
 
 sRGB decoding/encoding is explicit. Alpha is retained through every currently implemented photographic and print transfer.
 
