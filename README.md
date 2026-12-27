@@ -8,7 +8,7 @@ All foundation work currently lives in this repository: material fields, physica
 
 ## Catalogue audit
 
-The current filter/operator inventory, duplication findings, preset mismatches and proposed canonical taxonomy are documented in [FILTER_CATALOGUE_AUDIT.md](docs/FILTER_CATALOGUE_AUDIT.md). C0 established the catalogue audit. C1 adds an explicit execution-domain registry and grouped picker; it does not change processing implementations or remove legacy IDs.
+The current filter/operator inventory, duplication findings, preset mismatches and proposed canonical taxonomy are documented in [FILTER_CATALOGUE_AUDIT.md](docs/FILTER_CATALOGUE_AUDIT.md). C0 established the catalogue audit. C1–C7 now establish the execution-domain registry, canonical optical aliases, named spot-colour masters, distinct print workflows, integral instant-film layers, explicit toner/scanner stages and expanded film/paper structure. Legacy effect IDs remain importable; the remaining fidelity work is empirical calibration and acceptance review.
 
 ## Processing architecture
 
@@ -42,13 +42,13 @@ Interactive rendering retains only the current full-resolution field plus bounde
 | Optical halation | Linear highlight extraction → multi-scale, profile-weighted optical scatter |
 | Crisp diffusion | Linear-light point-spread approximation → highlight-dependent veil and detail retention |
 | Film development | Linear radiance → sensitometric negative density, base fog and correlated grain |
-| Negative-to-paper print | Negative density → paper exposure response and reflectance |
-| Digital-to-paper | Linear radiance → paper/toner coverage and reflectance |
+| Negative-to-paper print | Negative density → paper exposure response and reflectance |\n| Integral instant-film exposure / reveal | Linear radiance → explicit dye/developer/opacifier/receiver layer stack → paper reflectance |
+| Direct digital-to-paper approximation | Linear radiance → simplified direct paper reflectance transfer |\n| Electrophotographic toner transfer | Linear radiance → photoconductive exposure, latent image, developer, toner deposition and fusing → paper reflectance |
 | Paper surface | Paper reflectance → fibre, tooth and directional microstructure |
-| CMYK separation | Linear radiance → independent cyan, magenta, yellow and black plate coverage plus preserved alpha |
+| CMYK separation | Linear radiance → independent cyan, magenta, yellow and black plate coverage plus preserved alpha |\n| Spot-colour master generation | Linear radiance → named, independently editable spot-colour coverage masters with preserved alpha |\n| Offset / risograph / stencil transfer | Named masters or CMYK plates → process-specific screened, registered ink deposition → paper reflectance |
 | Registered CMYK print transfer | CMYK+A → rotated geometric AM dots or seeded FM microdots, independent plate registration, ink trapping, edge spread, spectral absorption and substrate scatter |
 | Xerox generation | Paper reflectance → scanner MTF, feed registration, morphological toner growth and cumulative copy degradation with per-generation microscope metrics |
-| Scanner capture | Paper reflectance → channel-adjusted scanner linear radiance |
+| Scanner optics and sampling | Paper reflectance → MTF filtering, resolution sampling, shading and read-noise field |\n| Scanner capture | Paper reflectance → channel-adjusted scanner linear radiance |
 
 Every process declares its required input and output representation. Random operators use explicit seeds. Non-finite output stops the chain and is reported rather than silently becoming black pixels.
 
@@ -134,11 +134,11 @@ The models are physical-process approximations, not a laboratory-calibrated simu
 ## Roadmap
 
 1. **Physical fidelity** — measured film/paper curves, improved optical PSFs, grain covariance, plate transfer and edge trapping.
-2. **Material microscope** — selectable intermediate planes, per-generation Xerox history and deeper source/alpha diagnostics.
-3. **Temporal media** — frame clock, film gate movement, persistent tape dropouts, interlaced fields and CRT phosphor persistence.
-4. **Authoring** — nested process groups, graph editing, profile management, masks and recipe inheritance/blending.
-5. **Motion and output** — frame-aware rendering, sequences and browser-side export.
-6. **Acceleration** — WebGL2 backend with Canvas 2D fallback, without changing process descriptors.
+3. **Material microscope** — selectable intermediate planes, per-generation Xerox history and deeper source/alpha diagnostics.
+4. **Temporal media** — frame clock, film gate movement, persistent tape dropouts, interlaced fields and CRT phosphor persistence.
+5. **Authoring** — nested process groups, graph editing, profile management, masks and recipe inheritance/blending.
+6. **Motion and output** — frame-aware rendering, sequences and browser-side export.
+7. **Acceleration** — WebGL2 backend with Canvas 2D fallback, without changing process descriptors.
 
 ## Files
 
