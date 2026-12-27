@@ -136,7 +136,7 @@ test("scanner RGB gain controls affect only their corresponding channels",()=>{
  assert.equal(high[2],low[2]);
 });
 
-test("risograph transfer keeps four channels and prints registered ink plates onto paper",()=>{
+test("risograph transfer consumes five-channel CMYK+A and prints registered ink plates onto paper",()=>{
  writes.length=0;
  const result=processes.evaluateMaterialGraph(sourceCanvas(),[
   {id:"separate",type:"ink-separation",parameters:{}},
@@ -147,7 +147,9 @@ test("risograph transfer keeps four channels and prints registered ink plates on
   "linear-radiance","ink-coverage","paper-reflectance","linear-radiance"
  ]);
  const ink=result.state.fields.get("separate@1");
- assert.deepEqual(Array.from(ink.channelNames),["cyan","magenta","yellow","alpha"]);
+ assert.equal(ink.channels,5);
+ assert.equal(ink.alphaChannel,4);
+ assert.deepEqual(Array.from(ink.channelNames),["cyan","magenta","yellow","black","alpha"]);
  assert.ok(result.diagnostics.every(entry=>entry.valid));
  assert.ok(result.state.fields.get("riso@2").metadata.plateOffsets.length===4);
 });
