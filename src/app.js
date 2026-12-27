@@ -108,6 +108,47 @@ function randomize(){
 $("#randomize").onclick=randomize;$("#variationAmount").oninput=e=>$("#variationValue").textContent=Number(e.target.value).toFixed(2);
 $("#saveLook").onclick=()=>{if(!chain.length){status("NOTHING TO SAVE");return;}const name=prompt("Name this look:","MY ANALOG LOOK");if(!name)return;let saved=[];try{saved=JSON.parse(localStorage.getItem("eli-filters-saved-looks")||"[]");}catch{}saved.push({id:"user-"+Date.now(),name:name.toUpperCase(),type:"USER",description:"User-created signal chain",preview:{version:1,kind:"portrait",palette:{paper:"#756c62",ink:"#181716",light:"#ded3c3",accent:"#4b4c48"},seed:1},chain:chain.map(n=>[n.type,clone(n.params)])});try{localStorage.setItem("eli-filters-saved-looks",JSON.stringify(saved));}catch(error){status("LOCAL STORAGE UNAVAILABLE");return;}renderLookList();status("LOOK SAVED LOCALLY");};
 $("#resetLook").onclick=()=>{chain=[];selected=null;renderStack();renderInspector();render();status("SIGNAL CHAIN CLEARED");};
+function buildLookDocument(name,lookChain,preview){
+ return {
+  format:"ELI_LOOK",formatVersion:1,
+  source:{application:"ELI LAB FILTERS",contract:"henkei-render-effect-descriptor"},
+  id:String(name||"custom-look").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),
+  name:String(name||"CUSTOM LOOK"),
+  preview:clone(preview||{version:1,kind:"portrait",palette:{paper:"#777777",ink:"#151515",light:"#dddddd",accent:"#454545"},seed:1}),
+  effects:lookChain.map((node,index)=>({
+   id:node.id||"effect-"+String(index+1).padStart(2,"0"),
+   type:node.type,version:1,enabled:node.enabled!==false,order:index,seed:null,
+   stage:node.stage||"finish",parameters:clone(Object.assign({},EFFECTS[node.type]?.defaults||{},node.params||{}))
+  }))
+ };
+}
+function downloadJSON(filename,value){
+ const blob=new Blob([JSON.stringify(value,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
+}
+$("#exportLook").onclick=()=>{
+ if(!chain.length){status("NOTHING TO EXPORT");return;}
+ const exported=buildLookDocument("CUSTOM LOOK",chain,{version:1,kind:"portrait",palette:{paper:"#756c62",ink:"#181716",light:"#ded3c3",accent:"#4b4c48"},seed:1});
+ downloadJSON("eli-look.json",exported);status("LOOK EXPORTED / ELI_LOOK 1");
+};
+$("#importLook").onchange=e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const data=JSON.parse(String(reader.result));
+   if(data.format!=="ELI_LOOK"||data.formatVersion!==1||!Array.isArray(data.effects))throw new Error("Unsupported ELI_LOOK document");
+   const imported=data.effects.map((effect,index)=>{
+    if(!EFFECTS[effect.type])throw new Error("Unsupported effect type: "+effect.type);
+    return {id:uid(),type:effect.type,enabled:effect.enabled!==false,params:Object.assign({},EFFECTS[effect.type].defaults,clone(effect.parameters||{}))};
+   });
+   chain=imported;selected=chain[0]?.id||null;renderStack();renderInspector();render();status("LOOK IMPORTED / "+data.name);
+  }catch(error){status("LOOK IMPORT FAILED / "+error.message);}
+  e.target.value="";
+ };
+ reader.readAsText(file);
+};
 $("#exportImage").onclick=()=>{const data=engine.exportPNG(chain);if(!data){status("NO OUTPUT");return;}const a=document.createElement("a");a.download="eli-lab-filters.png";a.href=data;a.click();status("PNG EXPORTED");};
 $("#previewFrame").addEventListener("dragover",e=>{e.preventDefault();$("#previewFrame").classList.add("drag-over");});$("#previewFrame").addEventListener("dragleave",()=>$("#previewFrame").classList.remove("drag-over"));$("#previewFrame").addEventListener("drop",e=>{e.preventDefault();$("#previewFrame").classList.remove("drag-over");const file=e.dataTransfer.files?.[0];if(file&&file.type.startsWith("image/")){$("#imageInput").files=e.dataTransfer.files;$("#imageInput").dispatchEvent(new Event("change"));}});
 async function init(){try{layers=await createSampleScene();renderLayers();rebuildScene();renderLookList();applyLook(LOOKS[0]);status("LOCAL PROCESSING / READY");}catch(error){console.error(error);status("SAMPLE SCENE ERROR");}}
